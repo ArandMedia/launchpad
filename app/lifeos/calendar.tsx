@@ -134,9 +134,15 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
   }, []);
 
   useEffect(() => {
-    if (!visible || level !== "DAY" || !isToday || !timelineRef.current?.clientHeight) return;
     const timeline = timelineRef.current;
-    timeline.scrollTop = Math.max(0, currentMinutes * 0.8 - timeline.clientHeight * 0.32);
+    if (!visible || level !== "DAY" || !isToday || !timeline) return;
+    const positionTimeline = () => {
+      if (timeline.clientHeight) timeline.scrollTop = Math.max(0, currentMinutes * 0.8 - timeline.clientHeight * 0.32);
+    };
+    positionTimeline();
+    const observer = new ResizeObserver(positionTimeline);
+    observer.observe(timeline);
+    return () => observer.disconnect();
   }, [currentMinutes, dayView, isToday, level, periodStart, visible]);
 
   function chooseTile(tile: CalendarTile) {
@@ -200,9 +206,9 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
         {level === "DAY" && <button type="button" className={`${control} ml-auto`} onClick={() => onCreateBlock(`${periodStart.slice(0, 10)}T09:00`, `${periodStart.slice(0, 10)}T10:00`)}>+ Block</button>}
       </div>
 
-      {level === "DAY" && <ViewSwitch label="Day views" views={[["agenda", "Agenda"], ["timeline", "Day Timeline"]]} current={dayView} onChange={setDayView} className="lifeos-day-switch mt-4" />}
-
       {level === "DAY" && (
+        <div className="lifeos-day-container">
+        <ViewSwitch label="Day views" views={[["agenda", "Agenda"], ["timeline", "Day Timeline"]]} current={dayView} onChange={setDayView} className="lifeos-day-switch mt-4" />
         <div className="lifeos-day-layout mt-4" data-view={dayView}>
           <aside className="lifeos-agenda rounded-xl border border-slate-700 bg-slate-950/60 p-4" aria-labelledby="agenda-heading">
             <div className="flex items-start justify-between gap-3">
@@ -210,7 +216,7 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-300">{isToday ? `Today at ${timeLabel(clock.toISOString())}` : "Selected day"}</p>
                 <h4 id="agenda-heading" className="mt-1 text-lg font-semibold">Agenda & up next</h4>
               </div>
-              <span className="rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-300">{dayBlocks.length + dayExternal.length + dayRoutines.length} item{dayBlocks.length + dayExternal.length + dayRoutines.length === 1 ? "" : "s"}</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-800 px-2.5 py-1 text-sm text-slate-300">{dayBlocks.length + dayExternal.length + dayRoutines.length} item{dayBlocks.length + dayExternal.length + dayRoutines.length === 1 ? "" : "s"}</span>
             </div>
 
             {dayRoutines.length > 0 && <section className="mt-4" aria-labelledby="scheduled-routines-heading">
@@ -226,7 +232,8 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
                       <span aria-hidden="true" className={`flex h-7 w-7 items-center justify-center rounded-md border text-sm font-bold ${complete ? "border-emerald-400 bg-emerald-400 text-slate-950" : "border-slate-600 bg-slate-900 text-slate-400"}`}>{complete ? "✓" : ""}</span>
                     </button>
                     <button type="button" onClick={() => setSelectedRoutine(routine)} className="min-h-11 min-w-0 flex-1 rounded-md p-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300">
-                      <span className="flex items-start justify-between gap-3"><span className={`font-semibold ${complete || skipped ? "text-slate-400 line-through" : ""}`}>{routine.title}</span><span className="shrink-0 text-xs text-cyan-300">{DOMAIN_LABELS[routine.domainKey as keyof typeof DOMAIN_LABELS] ?? routine.domainKey}</span></span>
+                      <span className={`block font-semibold ${complete || skipped ? "text-slate-400 line-through" : ""}`}>{routine.title}</span>
+                      <span className="mt-0.5 block text-xs text-cyan-300">{DOMAIN_LABELS[routine.domainKey as keyof typeof DOMAIN_LABELS] ?? routine.domainKey}</span>
                       <span className="mt-1 block text-sm text-slate-300">{timeLabel(routine.startAt)}–{timeLabel(routine.endAt)} · {complete ? "completed" : skipped ? "skipped" : "recurring"}</span>
                       {routine.objectiveTitle && <span className="mt-1 block text-xs leading-5 text-violet-200">Why: {routine.objectiveTitle}</span>}
                     </button>
@@ -240,7 +247,8 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
               <h5 id="synced-calendars-heading" className="text-sm font-semibold text-slate-300">Synced calendars</h5>
               <div className="mt-2 space-y-2">
                 {dayExternal.map((event) => <button key={event.id} type="button" onClick={() => setSelectedExternal(event)} className="block min-h-11 w-full rounded-lg border p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300" style={{ borderColor: event.color, backgroundColor: `${event.color}22` }}>
-                  <span className="flex items-start justify-between gap-3"><span className="font-semibold">{event.title}</span><span className="shrink-0 text-xs" style={{ color: event.color }}>{event.calendarName}</span></span>
+                  <span className="block font-semibold">{event.title}</span>
+                  <span className="mt-0.5 block text-xs" style={{ color: event.color }}>{event.calendarName}</span>
                   <span className="mt-1 block text-sm text-slate-300">{eventTime(event)}{event.location ? ` · ${event.location}` : ""}</span>
                 </button>)}
               </div>
@@ -313,7 +321,7 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
             <div className="flex items-center justify-between gap-3 px-1 pb-3">
               <h4 id="day-timeline-heading" className="font-semibold">Day timeline</h4>
             </div>
-            <div ref={timelineRef} className="lifeos-day-scroll relative max-h-[32rem] overflow-y-auto overscroll-contain rounded-lg border border-slate-800 bg-slate-950" tabIndex={0} aria-label="Scrollable 24-hour timeline">
+            <div ref={timelineRef} className="lifeos-day-scroll relative overflow-y-auto overscroll-contain rounded-lg border border-slate-800 bg-slate-950" tabIndex={0} aria-label="Scrollable 24-hour timeline">
               <div className="relative h-[1152px] min-w-0 cursor-crosshair" onClick={emptySlot} aria-label="Tap an open time to create a block">
                 {Array.from({ length: 24 }, (_, hour) => (
                   <div key={hour} className="absolute inset-x-0 h-12 border-t border-slate-800" style={{ top: `${hour * 48}px` }}>
@@ -368,6 +376,7 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
             </div>
             <p className="px-1 pt-2 text-xs text-slate-500">Open grid space is available time. Tap it to create a 60-minute block. Dashed items are objective spans.</p>
           </section>
+        </div>
         </div>
       )}
 
@@ -427,8 +436,8 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
         <span>{visibleRoutines.length} routine occurrence{visibleRoutines.length === 1 ? "" : "s"} in view</span>
       </div>
 
-      {selectedExternal && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 p-3 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedExternal(null); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="synced-event-title" className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border bg-slate-900 p-5 shadow-2xl" style={{ borderColor: selectedExternal.color }}>
+      {selectedExternal && <div className="lifeos-overlay fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedExternal(null); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="synced-event-title" className="w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border bg-slate-900 p-5 shadow-2xl" style={{ borderColor: selectedExternal.color }}>
           <button type="button" onClick={() => setSelectedExternal(null)} className={`${control} mb-4`}>← Close</button>
           <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: selectedExternal.color }}><span className="h-3 w-3 rounded-full" style={{ backgroundColor: selectedExternal.color }} /><span>{selectedExternal.calendarName}</span><span className="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-400">Read only</span></div>
           <h3 id="synced-event-title" className="mt-3 text-2xl font-bold">{selectedExternal.title}</h3>
@@ -441,8 +450,8 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
           <p className="mt-5 text-xs leading-5 text-slate-500">This event is synchronized from a public calendar feed. Edit it in the source calendar; LaunchPAD will update on the next refresh.</p>
         </section>
       </div>}
-      {selectedRoutine && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 p-3 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedRoutine(null); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="routine-occurrence-title" className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-cyan-700 bg-slate-900 p-5 shadow-2xl">
+      {selectedRoutine && <div className="lifeos-overlay fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedRoutine(null); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="routine-occurrence-title" className="w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-cyan-700 bg-slate-900 p-5 shadow-2xl">
           <button type="button" onClick={() => setSelectedRoutine(null)} className={`${control} mb-4`}>← Close</button>
           <div className="flex items-center gap-2 text-sm font-semibold text-cyan-300"><span className="h-3 w-3 rounded-full bg-cyan-400" /><span>{DOMAIN_LABELS[selectedRoutine.domainKey as keyof typeof DOMAIN_LABELS] ?? selectedRoutine.domainKey}</span><span className="rounded-full border border-cyan-800 px-2 py-0.5 text-xs">Recurring routine</span></div>
           <h3 id="routine-occurrence-title" className="mt-3 text-2xl font-bold">{selectedRoutine.title}</h3>

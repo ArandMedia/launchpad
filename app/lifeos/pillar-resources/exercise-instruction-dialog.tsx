@@ -61,8 +61,8 @@ export default function ExerciseInstructionDialog({ exercise, onClose, onPlan, r
     return () => window.clearInterval(interval);
   }, [playing]);
 
-  return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section role="dialog" aria-modal="true" aria-labelledby="exercise-guide-title" className="max-h-[94dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-sky-700 bg-slate-900 p-4 shadow-2xl shadow-black/60 sm:p-6">
+  return <div className="lifeos-overlay fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/85 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section role="dialog" aria-modal="true" aria-labelledby="exercise-guide-title" className="w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-sky-700 bg-slate-900 p-4 shadow-2xl shadow-black/60 sm:p-6">
       <div className="flex items-start justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-[0.15em] text-sky-300">{exercise.category === "UPPER" ? "Upper body" : exercise.category === "LOWER" ? "Lower body" : "Cardio"} · {exercise.equipment}</p><h3 id="exercise-guide-title" className="mt-1 text-2xl font-semibold text-slate-50">{exercise.name}</h3><p className="mt-1 text-base text-slate-400">{exercise.muscleGroup} · {exercise.pattern}</p></div><button ref={closeRef} type="button" onClick={onClose} aria-label="Close exercise guide" className="min-h-11 min-w-11 rounded-lg border border-slate-600 text-xl text-slate-200 hover:bg-slate-800">×</button></div>
 
       <MovementIllustration visual={instruction.visual} playing={playing} phase={phase} />

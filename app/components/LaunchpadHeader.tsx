@@ -27,10 +27,10 @@ export default function LaunchpadHeader({ showCalendar }: { showCalendar: boolea
       <a href="/" aria-label="LaunchPAD home" className="inline-flex min-h-11 items-center rounded-lg pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">
         <LaunchpadBrand size={32} />
       </a>
-      <nav className="hidden flex-wrap items-center gap-1 lg:flex" aria-label="Main navigation">
+      <nav className="launchpad-desktop-nav hidden flex-wrap items-center gap-1 lg:flex" aria-label="Main navigation">
         <MainLinks showCalendar={showCalendar} />
       </nav>
-      <div className="hidden lg:block"><AccountActions /></div>
+      <div className="launchpad-desktop-actions hidden lg:block"><AccountActions /></div>
       <details className="launchpad-mobile-menu lg:hidden">
         <summary className="launchpad-menu-toggle border border-slate-300">Menu</summary>
         <div className="launchpad-menu-content">

@@ -17,7 +17,7 @@ export default function LaunchpadBrand({
         className="shrink-0"
         priority
       />
-      <span className={`font-bold tracking-tight ${wordmarkClassName}`}>LaunchPAD</span>
+      <span className={`launchpad-wordmark font-bold tracking-tight ${wordmarkClassName}`}>LaunchPAD</span>
     </span>
   );
 }
