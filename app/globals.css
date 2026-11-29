@@ -53,6 +53,12 @@
   }
 }
 
+/* WebKit can sample the page background to tint space outside the viewport. */
+html:has(.lifeos-root),
+body:has(.lifeos-root) {
+  background-color: #020617;
+}
+
 .lifeos-page {
   padding-top: .875rem;
   padding-right: max(1rem, env(safe-area-inset-right));
@@ -71,7 +77,36 @@
 }
 
 .lifeos-root > .launchpad-header {
-  background: linear-gradient(to bottom, #020617 0 env(safe-area-inset-top), white env(safe-area-inset-top));
+  background: #020617;
+  border-color: rgb(30 41 59);
+}
+
+.lifeos-root .launchpad-wordmark,
+.lifeos-root .launchpad-menu-toggle {
+  color: rgb(241 245 249);
+}
+
+.lifeos-root .launchpad-menu-toggle {
+  border-color: rgb(51 65 85);
+}
+
+.lifeos-root .launchpad-desktop-nav a,
+.lifeos-root .launchpad-desktop-actions button {
+  color: rgb(203 213 225);
+}
+
+.lifeos-root .launchpad-desktop-nav a:hover,
+.lifeos-root .launchpad-desktop-actions button:hover {
+  color: white;
+  background-color: rgb(30 41 59);
+}
+
+.lifeos-root .launchpad-mobile-menu[open] > summary {
+  background: rgb(46 16 101);
+}
+
+.launchpad-menu-content {
+  color-scheme: light;
 }
 
 .launchpad-menu-toggle {
@@ -165,26 +200,58 @@
   grid-column: 1 / -1;
 }
 
+.lifeos-day-container { container: calendar / inline-size; }
+
 .lifeos-day-layout {
   display: grid;
-  grid-template-areas: "agenda" "timeline";
-  gap: 1rem;
+  grid-template-areas: "agenda";
+  gap: .75rem;
 }
 
-.lifeos-agenda { grid-area: agenda; }
+.lifeos-agenda { grid-area: agenda; min-width: 0; overflow-wrap: anywhere; }
 .lifeos-day-timeline { grid-area: timeline; min-width: 0; }
 .lifeos-editable { scroll-margin-bottom: 42vh; }
 
-@media (max-width: 1179px) {
-  .lifeos-day-layout[data-view="agenda"] .lifeos-day-timeline,
-  .lifeos-day-layout[data-view="timeline"] .lifeos-agenda { display: none; }
-  .lifeos-day-layout { grid-template-areas: "agenda"; }
-  .lifeos-day-layout[data-view="timeline"] { grid-template-areas: "timeline"; }
+.lifeos-day-layout[data-view="agenda"] .lifeos-day-timeline,
+.lifeos-day-layout[data-view="timeline"] .lifeos-agenda { display: none; }
+.lifeos-day-layout[data-view="timeline"] { grid-template-areas: "timeline"; }
+
+/* An unfolded Duo can fit both views. A narrow split window keeps its tabs. */
+@container calendar (min-width: 34rem) {
+  .lifeos-day-switch { display: none; }
+  .lifeos-day-layout[data-view] {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 44%);
+    grid-template-areas: "timeline agenda";
+  }
+  .lifeos-day-layout[data-view] .lifeos-day-timeline,
+  .lifeos-day-layout[data-view] .lifeos-agenda { display: block; }
+  .lifeos-day-layout .lifeos-agenda {
+    max-height: clamp(18rem, 64dvh, 36rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.lifeos-day-scroll {
+  max-height: clamp(14rem, 54dvh, 32rem);
+}
+
+.lifeos-overlay {
+  --overlay-gutter: .75rem;
+  padding-top: max(var(--overlay-gutter), env(safe-area-inset-top, 0px));
+  padding-right: max(var(--overlay-gutter), env(safe-area-inset-right, 0px));
+  padding-bottom: max(var(--overlay-gutter), env(safe-area-inset-bottom, 0px));
+  padding-left: max(var(--overlay-gutter), env(safe-area-inset-left, 0px));
+}
+
+.lifeos-overlay > [role="dialog"] {
+  max-height: 100%;
 }
 
 .lifeos-time-grid { grid-template-columns: minmax(0, 1fr); }
 
 @media (min-width: 640px) {
+  .lifeos-overlay { --overlay-gutter: 1.25rem; }
   .lifeos-page {
     padding-right: max(1.5rem, env(safe-area-inset-right));
     padding-left: max(1.5rem, env(safe-area-inset-left));
@@ -215,16 +282,7 @@
 }
 
 @media (min-width: 1180px) {
-  .lifeos-day-switch { display: none; }
-  .lifeos-day-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(15rem, 36%);
-    grid-template-areas: "timeline agenda";
-  }
-  .lifeos-agenda {
-    max-height: 36rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
+  .lifeos-day-layout[data-view] { gap: 1rem; }
   .lifeos-shell-grid {
     grid-template-areas: "main nav";
     grid-template-columns: minmax(0, 1fr) 13rem;

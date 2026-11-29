@@ -6,7 +6,11 @@ import { isLifeOSOwner } from "@/lib/lifeos-auth";
 import ShellNav from "./shell-nav";
 import LaunchpadHeader from "../components/LaunchpadHeader";
 
-export const viewport: Viewport = { viewportFit: "cover" };
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  themeColor: "#020617",
+  colorScheme: "dark",
+};
 
 export default async function LifeOSLayout({ children }: { children: React.ReactNode }) {
   const token = (await cookies()).get(TEAM_COOKIE)?.value;
