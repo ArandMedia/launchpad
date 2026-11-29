@@ -54,9 +54,9 @@
 }
 
 .lifeos-page {
-  padding-top: max(1.25rem, env(safe-area-inset-top));
+  padding-top: .875rem;
   padding-right: max(1rem, env(safe-area-inset-right));
-  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   padding-left: max(1rem, env(safe-area-inset-left));
   scroll-padding-bottom: 42vh;
 }
@@ -64,6 +64,39 @@
 .launchpad-header > div {
   padding-left: max(1rem, env(safe-area-inset-left));
   padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.launchpad-header {
+  padding-top: env(safe-area-inset-top);
+}
+
+.lifeos-root > .launchpad-header {
+  background: linear-gradient(to bottom, #020617 0 env(safe-area-inset-top), white env(safe-area-inset-top));
+}
+
+.launchpad-menu-toggle {
+  display: flex;
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border-radius: .625rem;
+  padding-inline: .875rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.launchpad-menu-toggle::-webkit-details-marker { display: none; }
+.launchpad-mobile-menu[open] > summary { background: rgb(237 233 254); }
+.launchpad-menu-content {
+  position: absolute;
+  top: 100%;
+  right: max(.75rem, env(safe-area-inset-right));
+  left: max(.75rem, env(safe-area-inset-left));
+  border: 1px solid rgb(226 232 240);
+  border-radius: .75rem;
+  background: white;
+  padding: .75rem;
+  box-shadow: 0 12px 24px rgb(15 23 42 / .2);
 }
 
 .lifeos-primary-nav {
@@ -76,33 +109,51 @@
 .lifeos-shell-main { grid-area: main; }
 .lifeos-shell-nav {
   grid-area: nav;
-  display: flex;
-  gap: .5rem;
-  overflow-x: auto;
-  padding: .25rem 0 .5rem;
-  scrollbar-width: thin;
+  min-width: 0;
+  border-bottom: 1px solid rgb(51 65 85);
+  padding-bottom: .5rem;
 }
-.lifeos-shell-link {
+.lifeos-nav-groups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .25rem;
+  border-radius: .875rem;
+  background: rgb(15 23 42);
+  padding: .25rem;
+}
+.lifeos-nav-pages, .lifeos-view-switch {
   display: flex;
-  min-height: 3rem;
-  min-width: max-content;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: .375rem;
+}
+.lifeos-nav-pages { margin-top: .375rem; }
+.lifeos-view-link {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
   justify-content: center;
-  border: 1px solid rgb(51 65 85);
-  border-radius: .75rem;
-  padding: .5rem .75rem;
+  border-radius: .625rem;
+  padding: .375rem .75rem;
   color: rgb(203 213 225);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  touch-action: manipulation;
 }
-.lifeos-shell-link:hover { border-color: rgb(124 58 237); background: rgb(15 23 42); }
-.lifeos-shell-link:focus-visible { outline: 2px solid rgb(196 181 253); outline-offset: 2px; }
-.lifeos-shell-link small {
-  margin-top: .1rem;
-  color: rgb(100 116 139);
-  font-size: .7rem;
-  line-height: 1.15;
-  white-space: nowrap;
+.lifeos-nav-groups .lifeos-view-link { padding-inline: .25rem; }
+.lifeos-view-switch .lifeos-view-link { border: 1px solid rgb(51 65 85); }
+.lifeos-view-link:hover { background: rgb(30 41 59); }
+.lifeos-view-link:focus-visible { outline: 2px solid rgb(196 181 253); outline-offset: 2px; }
+.lifeos-view-link[aria-current],
+.lifeos-view-link[aria-pressed="true"] {
+  background: rgb(76 29 149 / .65);
+  color: rgb(237 233 254);
 }
-.lifeos-shell-link--active { border-color: rgb(167 139 250); background: rgb(46 16 101 / .42); color: rgb(221 214 254); }
+
+.lifeos-page input:is([type="date"], [type="datetime-local"], [type="time"]) {
+  min-width: 0;
+  max-width: 100%;
+}
 
 .lifeos-workspace-grid,
 .lifeos-day-layout {
@@ -123,6 +174,13 @@
 .lifeos-agenda { grid-area: agenda; }
 .lifeos-day-timeline { grid-area: timeline; min-width: 0; }
 .lifeos-editable { scroll-margin-bottom: 42vh; }
+
+@media (max-width: 1179px) {
+  .lifeos-day-layout[data-view="agenda"] .lifeos-day-timeline,
+  .lifeos-day-layout[data-view="timeline"] .lifeos-agenda { display: none; }
+  .lifeos-day-layout { grid-template-areas: "agenda"; }
+  .lifeos-day-layout[data-view="timeline"] { grid-template-areas: "timeline"; }
+}
 
 .lifeos-time-grid { grid-template-columns: minmax(0, 1fr); }
 
@@ -148,15 +206,6 @@
 
 @media (min-width: 1100px) {
   .lifeos-workspace-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lifeos-day-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
-    grid-template-areas: "timeline agenda";
-  }
-  .lifeos-agenda {
-    max-height: 36rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
   .lifeos-objectives-list {
     max-height: 34rem;
     overflow-y: auto;
@@ -166,20 +215,30 @@
 }
 
 @media (min-width: 1180px) {
+  .lifeos-day-switch { display: none; }
+  .lifeos-day-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 36%);
+    grid-template-areas: "timeline agenda";
+  }
+  .lifeos-agenda {
+    max-height: 36rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   .lifeos-shell-grid {
     grid-template-areas: "main nav";
-    grid-template-columns: minmax(0, 1fr) 15.5rem;
+    grid-template-columns: minmax(0, 1fr) 13rem;
     gap: 1.5rem;
   }
   .lifeos-shell-nav {
-    position: sticky;
-    top: max(1rem, env(safe-area-inset-top));
     align-self: start;
-    flex-direction: column;
-    overflow: visible;
-    padding: 0;
+    border: 1px solid rgb(51 65 85);
+    border-radius: 1rem;
+    padding: .5rem;
   }
-  .lifeos-shell-link { min-width: 0; padding: .65rem .8rem; }
+  .lifeos-nav-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lifeos-nav-pages { flex-direction: column; }
+  .lifeos-nav-pages .lifeos-view-link { justify-content: flex-start; }
   .lifeos-time-grid--life { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .lifeos-time-grid--month { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }

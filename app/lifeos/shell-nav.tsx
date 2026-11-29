@@ -3,28 +3,50 @@
 import Link from "@/app/components/StableLink";
 import { usePathname } from "next/navigation";
 
-const links = [
-  ["Today", "/lifeos/today", "Now"],
-  ["Decision Matrix", "/lifeos/decision-matrix", "Prioritize today"],
-  ["Timeline", "/lifeos/timeline", "Life → Hour"],
-  ["Pillars", "/lifeos/pillars", "Health · Wealth · Relationships"],
-  ["Pillar Resources", "/lifeos/pillar-resources", "Tools · Guides · Links"],
-  ["Self & Purpose", "/lifeos/self", "Identity · Learning · Principles"],
-  ["ArandMedia", "/lifeos/arandmedia", "Portfolio alignment"],
-  ["Operation OMNIS", "/lifeos/omnis", "Mission · Strategy"],
-  ["Journal & Notes", "/lifeos/journal", "Pencil · Search"],
-  ["Insights", "/lifeos/insights", "Reviews · Evidence"],
-  ["Settings", "/settings", "Account · Integrations"],
+const groups = [
+  { label: "Today", links: [
+    ["Schedule", "/lifeos/today"],
+    ["Decision Matrix", "/lifeos/decision-matrix"],
+  ] },
+  { label: "Plan", links: [
+    ["Timeline", "/lifeos/timeline"],
+    ["Operation OMNIS", "/lifeos/omnis"],
+    ["ArandMedia", "/lifeos/arandmedia"],
+  ] },
+  { label: "Track", links: [
+    ["Workouts", "/lifeos/workouts"],
+    ["Daily Review", "/lifeos/reviews"],
+    ["Health Log", "/lifeos/health-log"],
+    ["Insights", "/lifeos/insights"],
+    ["Journal & Notes", "/lifeos/journal"],
+  ] },
+  { label: "More", links: [
+    ["Pillars", "/lifeos/pillars"],
+    ["Pillar Resources", "/lifeos/pillar-resources"],
+    ["Self & Purpose", "/lifeos/self"],
+    ["Settings", "/settings"],
+  ] },
 ] as const;
 
 export default function ShellNav() {
   const pathname = usePathname();
-  return <nav className="lifeos-shell-nav" aria-label="Calendar primary navigation">
-    {links.map(([label, href, detail]) => {
-      const active = pathname === href || (href === "/lifeos/pillars" && pathname.startsWith("/lifeos/pillars/"));
-      return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`lifeos-shell-link ${active ? "lifeos-shell-link--active" : ""}`}>
-        <span>{label}</span><small>{detail}</small>
-      </Link>;
-    })}
-  </nav>;
+  const matches = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const activeGroup = groups.find(({ links }) => links.some(([, href]) => matches(href))) ?? groups[0];
+
+  return <div className="lifeos-shell-nav">
+    <nav className="lifeos-nav-groups" aria-label="Calendar workspaces">
+      {groups.map((group) => (
+        <Link key={group.label} href={group.links[0][1]} aria-current={group === activeGroup ? "true" : undefined} className="lifeos-view-link">
+          {group.label}
+        </Link>
+      ))}
+    </nav>
+    <nav className="lifeos-nav-pages" aria-label={`${activeGroup.label} pages`}>
+      {activeGroup.links.map(([label, href]) => (
+        <Link key={href} href={href} aria-current={matches(href) ? "page" : undefined} className="lifeos-view-link">
+          {label}
+        </Link>
+      ))}
+    </nav>
+  </div>;
 }
