@@ -6,7 +6,7 @@ export default function DecisionMatrixPage() {
     <SectionHeader
       eyebrow="Daily focus"
       title="Eisenhower Decision Matrix"
-      description="Sort open work by urgency and importance. A fresh matrix opens each day, while yesterday’s choices remain stored for future reflection."
+      description="Prioritize open work by urgency and importance. Placements stay with each task until you move it or complete it."
     />
     <DecisionMatrixWorkspace />
   </>;
