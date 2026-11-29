@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import SemanticCalendar, { type CalendarGoal } from "./calendar";
+import Link from "@/app/components/StableLink";
+import ViewSwitch from "./view-switch";
 import { LIFEOS_TIME_ZONE, addLocal, chicagoLocalToUtc, localRangeToUtc, utcToChicagoInput } from "@/lib/lifeos-time";
 import { BLOCK_STATUSES, type BlockStatus, type TimeBlock } from "@/lib/lifeos-blocks";
 import { DOMAIN_LABELS, LIFEOS_DOMAINS, type LifeOSDomainKey } from "@/lib/lifeos-domains";
@@ -41,6 +43,8 @@ type ProjectAgendaItem = {
 };
 
 const horizons = ["LIFETIME", "PHASE", "YEAR", "SPRINT", "MONTH", "WEEK", "DAY", "HOUR"];
+const planningViews = [["calendar", "Calendar"], ["objectives", "Objectives"], ["projects", "Project Agenda"]] as const;
+type PlanningView = (typeof planningViews)[number][0];
 
 function localDateForInput(date: Date) {
   const year = date.getFullYear();
@@ -49,7 +53,10 @@ function localDateForInput(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-export default function Workspace({ mode = "today" }: { mode?: "today" | "timeline" | "reviews" }) {
+export default function Workspace({ mode = "today", initialPlanningView = "calendar" }: {
+  mode?: "today" | "timeline" | "reviews";
+  initialPlanningView?: PlanningView;
+}) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [blocks, setBlocks] = useState<TimeBlock[]>([]);
@@ -57,7 +64,7 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
   const [routines, setRoutines] = useState<ScheduledRoutine[]>([]);
   const [routineRecords, setRoutineRecords] = useState<RoutineOccurrenceRecord[]>([]);
   const [projectAgenda, setProjectAgenda] = useState<ProjectAgendaItem[]>([]);
-  const [projectAgendaOpen, setProjectAgendaOpen] = useState(false);
+  const [planningView, setPlanningView] = useState<PlanningView>(initialPlanningView);
   const [horizon, setHorizon] = useState("SPRINT");
   const [goalDomainKey, setGoalDomainKey] = useState<LifeOSDomainKey>("OMNIS");
   const [title, setTitle] = useState("");
@@ -96,14 +103,14 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
   async function refresh() {
     const [response, calendarResponse, agendaResponse] = await Promise.all([
       fetch("/api/lifeos", { cache: "no-store" }),
-      fetch("/api/lifeos/calendar-feeds", { cache: "no-store" }),
-      fetch("/api/lifeos/project-agenda", { cache: "no-store" }),
+      mode === "reviews" ? null : fetch("/api/lifeos/calendar-feeds", { cache: "no-store" }),
+      mode === "timeline" ? fetch("/api/lifeos/project-agenda", { cache: "no-store" }) : null,
     ]);
     if (!response.ok) throw new Error("Unable to load your private workspace");
     const [data, calendarData, agendaData] = await Promise.all([
       response.json(),
-      calendarResponse.ok ? calendarResponse.json() : Promise.resolve({ events: [] }),
-      agendaResponse.ok ? agendaResponse.json() : Promise.resolve({ items: [] }),
+      calendarResponse?.ok ? calendarResponse.json() : { events: [] },
+      agendaResponse?.ok ? agendaResponse.json() : { items: [] },
     ]);
     setGoals(data.goals);
     setReviews(data.reviews);
@@ -131,6 +138,7 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
   }, []);
 
   useEffect(() => {
+    if (mode === "reviews") return;
     const timer = window.setInterval(() => {
       fetch("/api/lifeos/calendar-feeds", { cache: "no-store" })
         .then((response) => response.ok ? response.json() : null)
@@ -138,7 +146,11 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
         .catch(() => undefined);
     }, 5 * 60_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode === "timeline" && window.location.hash === "#planning") setPlanningView("objectives");
+  }, [mode]);
 
   useEffect(() => {
     const review = reviews.find((candidate) => candidate.date.slice(0, 10) === date);
@@ -198,6 +210,7 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
   }
 
   function beginSchedule(goal: CalendarGoal) {
+    setPlanningView("objectives");
     setEditingScheduleId(goal.id);
     setEditStartLocal(goal.startAt ? utcToChicagoInput(goal.startAt) : "");
     setEditEndLocal(goal.endAt ? utcToChicagoInput(goal.endAt) : "");
@@ -271,7 +284,6 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
     setBlockMilestoneId(item.kind === "MILESTONE" ? item.id : "");
     setBlockProjectName(item.projectName);
     setBlockClientName(item.clientName);
-    setProjectAgendaOpen(false);
     setBlockEditorOpen(true);
     setConfirmDeleteBlock(false);
     setError("");
@@ -449,26 +461,13 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
         <p role="alert" className="lifeos-full-span rounded-lg border border-red-500 p-3 text-red-300">{error}</p>
       )}
 
-      {mode !== "reviews" && (
-        <section aria-labelledby="project-agenda-heading" className="lifeos-full-span rounded-2xl border border-slate-700 bg-slate-900 p-2 sm:p-3">
-          <h2 id="project-agenda-heading" className="sr-only">Project agenda</h2>
-          <button
-            type="button"
-            aria-expanded={projectAgendaOpen}
-            aria-controls="project-agenda-items"
-            onClick={() => setProjectAgendaOpen((open) => !open)}
-            className="flex min-h-14 w-full touch-manipulation items-center justify-between gap-3 rounded-xl px-3 py-2 text-left hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
-          >
-            <span className="flex min-w-0 items-center gap-3">
-              <span aria-hidden="true" className="text-xl text-violet-300">☰</span>
-              <span className="min-w-0">
-                <span className="block font-semibold text-slate-100">Project agenda</span>
-                <span className="block truncate text-xs text-slate-400">{projectAgenda.length} open · {projectAgenda.filter((item) => item.scheduledBlocks.length === 0).length} unscheduled</span>
-              </span>
-            </span>
-            <span className="shrink-0 text-sm font-semibold text-violet-300">{projectAgendaOpen ? "Hide" : "Show"} <span aria-hidden="true">{projectAgendaOpen ? "↑" : "↓"}</span></span>
-          </button>
-          {projectAgendaOpen && <div id="project-agenda-items" className="mt-2 border-t border-slate-700 px-2 pb-2 pt-4 sm:px-3">
+      {mode === "timeline" && <ViewSwitch label="Planning views" views={planningViews} current={planningView} onChange={setPlanningView} className="lifeos-full-span" />}
+
+      {mode === "timeline" && planningView === "projects" && (
+        <section aria-labelledby="project-agenda-heading" className="lifeos-full-span rounded-2xl border border-slate-700 bg-slate-900 p-4 sm:p-5">
+          <h2 id="project-agenda-heading" className="text-xl font-semibold">Project Agenda</h2>
+          <p className="mt-1 text-sm text-violet-200">{projectAgenda.length} open · {projectAgenda.filter((item) => item.scheduledBlocks.length === 0).length} unscheduled</p>
+          <div className="mt-2">
             <p className="text-sm leading-6 text-slate-400">Open tasks and milestones from internal and client projects. Schedule focused work without marking the underlying item complete.</p>
             {projectAgenda.length === 0 ? (
               <p className="mt-3 rounded-xl border border-dashed border-slate-700 p-4 text-sm text-slate-400">No open project tasks or milestones need scheduling.</p>
@@ -493,23 +492,28 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
               })}
             </div>
             )}
-          </div>}
+          </div>
         </section>
       )}
 
-      {mode !== "reviews" && <SemanticCalendar
+      {mode !== "reviews" && <div className="lifeos-full-span min-w-0" hidden={mode === "timeline" && planningView !== "calendar"}><SemanticCalendar
         goals={goals}
         blocks={blocks}
         externalEvents={externalEvents}
         routines={routines}
         routineRecords={routineRecords}
         initialLevel={mode === "timeline" ? "LIFE" : "DAY"}
+        visible={mode === "today" || planningView === "calendar"}
         onEditGoal={beginSchedule}
         onCreateBlock={(start, end) => showBlockEditor(start, end)}
         onEditBlock={(block) => showBlockEditor("", "", block)}
         onStatusBlock={setTimeBlockStatus}
         onStatusRoutine={setRoutineStatus}
-      />}
+      /></div>}
+
+      {mode === "today" && <div className="lifeos-full-span">
+        <Link href="/lifeos/timeline?view=projects" className="lifeos-view-link w-fit border border-slate-700">Project Agenda</Link>
+      </div>}
 
       {mode !== "reviews" && blockEditorOpen && (
         <section id="block-editor" aria-labelledby="block-editor-heading" className="lifeos-full-span scroll-mt-24 rounded-2xl border border-violet-600 bg-slate-900 p-4 shadow-2xl sm:p-5">
@@ -575,10 +579,12 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
         </section>
       )}
 
-      {mode === "timeline" && <section id="planning" aria-labelledby="planning-heading" className="lifeos-panel lifeos-full-span scroll-mt-24 min-w-0 rounded-2xl border border-slate-700 bg-slate-900 p-4 sm:p-5 xl:p-6">
+      {(mode === "timeline" && planningView === "objectives" || mode === "today" && editingScheduleId) && <section id="planning" aria-labelledby="planning-heading" className="lifeos-panel lifeos-full-span scroll-mt-24 min-w-0 rounded-2xl border border-slate-700 bg-slate-900 p-4 sm:p-5 xl:p-6">
         <h2 id="planning-heading" className="text-xl font-semibold">Planning workspace</h2>
         <p className="mt-2 text-sm text-slate-400">Create outcomes across time horizons and connect them to a parent goal.</p>
-        <form onSubmit={addGoal} className="lifeos-planning-form mt-4 space-y-4">
+        {mode === "timeline" && <details className="mt-4">
+        <summary className="min-h-11 cursor-pointer py-2 font-semibold text-violet-300">Add objective</summary>
+        <form onSubmit={addGoal} className="lifeos-planning-form mb-4 mt-2 space-y-4">
           <label className="block font-medium">
             Objective
             <input required maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)} className={input} />
@@ -617,11 +623,12 @@ export default function Workspace({ mode = "today" }: { mode?: "today" | "timeli
           </fieldset>
           <button type="submit" disabled={busy} className={`${button} bg-violet-400 text-slate-950 hover:bg-violet-300`}>Save objective</button>
         </form>
+        </details>}
 
         <h3 className="mt-7 font-semibold">Objectives</h3>
         <div className="lifeos-objectives-list mt-3 space-y-3">
           {goals.length === 0 && <p className="rounded-lg border border-dashed border-slate-700 p-4 text-sm text-slate-400">No objectives yet.</p>}
-          {goals.map((goal) => (
+          {goals.filter((goal) => mode === "timeline" || goal.id === editingScheduleId).map((goal) => (
             <article key={goal.id} className="rounded-lg border border-slate-700 p-4">
               <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">

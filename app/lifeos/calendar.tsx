@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import ViewSwitch from "./view-switch";
 import {
   CALENDAR_LEVELS,
   LIFEOS_TIME_ZONE,
@@ -38,6 +39,7 @@ type Props = {
   routines: ScheduledRoutine[];
   routineRecords: RoutineOccurrenceRecord[];
   initialLevel?: CalendarLevel;
+  visible?: boolean;
   onEditGoal: (goal: CalendarGoal) => void;
   onCreateBlock: (startLocal: string, endLocal: string) => void;
   onEditBlock: (block: TimeBlock) => void;
@@ -80,10 +82,11 @@ function monthDays(tile: CalendarTile) {
   return days;
 }
 
-export default function SemanticCalendar({ goals, blocks, externalEvents, routines, routineRecords, initialLevel = "DAY", onEditGoal, onCreateBlock, onEditBlock, onStatusBlock, onStatusRoutine }: Props) {
+export default function SemanticCalendar({ goals, blocks, externalEvents, routines, routineRecords, initialLevel = "DAY", visible = true, onEditGoal, onCreateBlock, onEditBlock, onStatusBlock, onStatusRoutine }: Props) {
   const [level, setLevel] = useState<CalendarLevel>(initialLevel);
   const [cursor, setCursor] = useState(() => nowInChicago());
   const [clock, setClock] = useState(() => new Date());
+  const [dayView, setDayView] = useState<"agenda" | "timeline">("agenda");
   const [selectedExternal, setSelectedExternal] = useState<ExternalCalendarEvent | null>(null);
   const [selectedRoutine, setSelectedRoutine] = useState<RoutineOccurrence | null>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
@@ -101,7 +104,6 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
   const visibleGoals = periodUtc
     ? scheduled.filter((goal) => new Date(goal.startAt!) < periodUtc.end && new Date(goal.endAt!) > periodUtc.start)
     : [];
-  const levelIndex = CALENDAR_LEVELS.indexOf(level);
   const isToday = floorLocal(nowLocal, "DAY") === floorLocal(periodStart, "DAY");
   const currentParts = parseLocalInput(nowLocal)!;
   const currentMinutes = currentParts.hour * 60 + currentParts.minute;
@@ -132,22 +134,17 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
   }, []);
 
   useEffect(() => {
-    if (level !== "DAY" || !isToday || !timelineRef.current) return;
+    if (!visible || level !== "DAY" || !isToday || !timelineRef.current?.clientHeight) return;
     const timeline = timelineRef.current;
     timeline.scrollTop = Math.max(0, currentMinutes * 0.8 - timeline.clientHeight * 0.32);
-  }, [currentMinutes, isToday, level, periodStart]);
+  }, [currentMinutes, dayView, isToday, level, periodStart, visible]);
 
   function chooseTile(tile: CalendarTile) {
     setCursor(tile.start);
     if (tile.nextLevel) setLevel(tile.nextLevel);
   }
 
-  function zoom(delta: number) {
-    const next = CALENDAR_LEVELS[Math.max(0, Math.min(CALENDAR_LEVELS.length - 1, levelIndex + delta))];
-    setLevel(next);
-  }
-
-  const control = "inline-flex min-h-11 touch-manipulation items-center justify-center rounded-lg border border-slate-600 px-3 py-2 text-sm font-semibold hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 disabled:opacity-40";
+  const control = "inline-flex min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-lg border border-slate-600 px-3 py-2 text-sm font-semibold hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300";
 
   function timeLabel(value: string) {
     return new Intl.DateTimeFormat("en-US", { timeZone: LIFEOS_TIME_ZONE, hour: "numeric", minute: "2-digit" }).format(new Date(value));
@@ -190,40 +187,23 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
 
   return (
     <section id="timeline" aria-labelledby="calendar-heading" className="lifeos-timeline scroll-mt-24 min-w-0 rounded-2xl border border-violet-800 bg-slate-900 p-4 sm:p-5 xl:p-6">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300">Semantic time map</p>
-          <h2 id="calendar-heading" className="mt-1 text-xl font-semibold">Calendar</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">Today opens as your working agenda. Zoom out to the span of your life’s work or into individual hours. All times use {LIFEOS_TIME_ZONE}.</p>
-        </div>
-        <div className="flex flex-wrap gap-2" aria-label="Calendar zoom controls">
-          <button type="button" className={control} disabled={levelIndex === 0} onClick={() => zoom(-1)} aria-label="Zoom out one time level">− Zoom out</button>
-          <button type="button" className={control} disabled={levelIndex === CALENDAR_LEVELS.length - 1} onClick={() => zoom(1)} aria-label="Zoom in one time level">+ Zoom in</button>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="calendar-heading" className="text-lg font-semibold">{periodLabel(level, periodStart)}</h2>
+        <select aria-label="Calendar time scale" value={level} onChange={(event) => setLevel(event.target.value as CalendarLevel)} className="min-h-11 rounded-lg border border-slate-600 bg-slate-950 px-3 text-base font-semibold">
+          {CALENDAR_LEVELS.map((item) => <option key={item} value={item}>{item.charAt(0) + item.slice(1).toLowerCase()} view</option>)}
+        </select>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className={control} onClick={() => setCursor(shiftPeriod(level, periodStart, -1))} aria-label={`Previous ${level.toLowerCase()}`}>‹</button>
+        <button type="button" className={control} onClick={() => { setCursor(nowInChicago()); setLevel("DAY"); }}>Today</button>
+        <button type="button" className={control} onClick={() => setCursor(shiftPeriod(level, periodStart, 1))} aria-label={`Next ${level.toLowerCase()}`}>›</button>
+        {level === "DAY" && <button type="button" className={`${control} ml-auto`} onClick={() => onCreateBlock(`${periodStart.slice(0, 10)}T09:00`, `${periodStart.slice(0, 10)}T10:00`)}>+ Block</button>}
       </div>
 
-      <nav className="lifeos-breadcrumb mt-4 flex flex-wrap items-center gap-1 text-sm" aria-label="Calendar zoom breadcrumb">
-        {CALENDAR_LEVELS.slice(0, levelIndex + 1).map((item, index) => (
-          <span key={item} className="flex items-center gap-1">
-            {index > 0 && <span aria-hidden="true" className="text-slate-600">/</span>}
-            <button type="button" onClick={() => setLevel(item)} aria-current={item === level ? "page" : undefined} className="min-h-11 rounded-md px-2 text-slate-300 hover:bg-slate-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300">
-              {item === "LIFE" ? "Life" : item === "PHASE" ? "Phase" : item.charAt(0) + item.slice(1).toLowerCase()}
-            </button>
-          </span>
-        ))}
-      </nav>
-
-      <div className="lifeos-period-controls mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950/60 p-3">
-        <div className="flex gap-2">
-          <button type="button" className={control} onClick={() => setCursor(shiftPeriod(level, periodStart, -1))} aria-label={`Previous ${level.toLowerCase()}`}>←</button>
-          <button type="button" className={control} onClick={() => setCursor(nowInChicago())}>Today</button>
-          <button type="button" className={control} onClick={() => setCursor(shiftPeriod(level, periodStart, 1))} aria-label={`Next ${level.toLowerCase()}`}>→</button>
-        </div>
-        <h3 className="text-right font-semibold text-slate-100">{periodLabel(level, periodStart)}</h3>
-      </div>
+      {level === "DAY" && <ViewSwitch label="Day views" views={[["agenda", "Agenda"], ["timeline", "Day Timeline"]]} current={dayView} onChange={setDayView} className="lifeos-day-switch mt-4" />}
 
       {level === "DAY" && (
-        <div className="lifeos-day-layout mt-4">
+        <div className="lifeos-day-layout mt-4" data-view={dayView}>
           <aside className="lifeos-agenda rounded-xl border border-slate-700 bg-slate-950/60 p-4" aria-labelledby="agenda-heading">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -332,7 +312,6 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
           <section className="lifeos-day-timeline rounded-xl border border-slate-700 bg-slate-950/60 p-3" aria-labelledby="day-timeline-heading">
             <div className="flex items-center justify-between gap-3 px-1 pb-3">
               <h4 id="day-timeline-heading" className="font-semibold">Day timeline</h4>
-              <button type="button" onClick={() => onCreateBlock(`${periodStart.slice(0, 10)}T09:00`, `${periodStart.slice(0, 10)}T10:00`)} className="min-h-11 rounded-lg border border-slate-600 px-3 text-sm font-semibold hover:bg-slate-800">+ Block</button>
             </div>
             <div ref={timelineRef} className="lifeos-day-scroll relative max-h-[32rem] overflow-y-auto overscroll-contain rounded-lg border border-slate-800 bg-slate-950" tabIndex={0} aria-label="Scrollable 24-hour timeline">
               <div className="relative h-[1152px] min-w-0 cursor-crosshair" onClick={emptySlot} aria-label="Tap an open time to create a block">
