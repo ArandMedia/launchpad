@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { lifeOSOwner } from "@/lib/lifeos-auth";
-import { decryptCalendarFeedUrl, encryptCalendarFeedUrl } from "@/lib/lifeos-core";
+import { decryptAppleReminders, decryptCalendarFeedUrl, encryptCalendarFeedUrl } from "@/lib/lifeos-core";
+import { appleReminderEvents, parseAppleReminders } from "@/lib/apple-reminders";
 import { fetchPublicCalendar, normalizePublicCalendarUrl, parsePublicCalendar, type ExternalCalendarEvent } from "@/lib/calendar-feeds";
 
 export const runtime = "nodejs";
@@ -40,8 +41,23 @@ export async function GET(req: NextRequest) {
   if (!ownerId) return fail();
   const range = requestedRange(req);
   if (!range) return invalid("Choose a calendar range of three years or less");
-  const feeds = await db.lifeOSCalendarFeed.findMany({ where: { ownerId }, orderBy: { createdAt: "asc" } });
+  const [feeds, reminderSnapshot] = await Promise.all([
+    db.lifeOSCalendarFeed.findMany({ where: { ownerId }, orderBy: { createdAt: "asc" } }),
+    db.lifeOSAppleReminders.findUnique({ where: { ownerId }, select: { ciphertext: true, iv: true, authTag: true } }),
+  ]);
   const events: ExternalCalendarEvent[] = [];
+  if (reminderSnapshot?.ciphertext && reminderSnapshot.iv && reminderSnapshot.authTag) {
+    try {
+      const reminders = parseAppleReminders(decryptAppleReminders({
+        ciphertext: reminderSnapshot.ciphertext,
+        iv: reminderSnapshot.iv,
+        authTag: reminderSnapshot.authTag,
+      }));
+      if (reminders) events.push(...appleReminderEvents(reminders, range.start, range.end));
+    } catch {
+      // Keep calendar subscriptions available if one snapshot cannot be read.
+    }
+  }
 
   await Promise.all(feeds.filter((feed) => feed.active).map(async (feed) => {
     try {

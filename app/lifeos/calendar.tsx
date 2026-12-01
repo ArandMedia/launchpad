@@ -116,6 +116,7 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
   const dayExternal = level === "DAY" && periodUtc
     ? externalEvents.filter((event) => new Date(event.startAt) < periodUtc.end && new Date(event.endAt) > periodUtc.start)
     : [];
+  const allDayReminders = dayExternal.filter((event) => event.kind === "reminder" && event.allDay);
   const dayRoutines = level === "DAY" ? visibleRoutines : [];
   const routineStatusByKey = new Map(routineRecords.map((record) => [routineOccurrenceKey(record.routineId, record.date.slice(0, 10)), record.status]));
   const routineStatus = (routine: RoutineOccurrence) => routineStatusByKey.get(routineOccurrenceKey(routine.routineId, routineOccurrenceDate(routine))) ?? "PLANNED";
@@ -124,7 +125,7 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
   const routineByBlockId = new Map(dayRoutines.map((routine) => [routine.id, routine]));
   const positionedItems = positionOverlappingBlocks([
     ...dayBlocks,
-    ...dayExternal.map((event) => ({ id: `external:${event.id}`, title: event.title, note: event.description, category: event.calendarName, status: "PLANNED" as const, startAt: event.startAt, endAt: event.endAt, objectiveId: null })),
+    ...dayExternal.filter((event) => event.kind !== "reminder" || !event.allDay).map((event) => ({ id: `external:${event.id}`, title: event.title, note: event.description, category: event.calendarName, status: "PLANNED" as const, startAt: event.startAt, endAt: event.endAt, objectiveId: null })),
     ...dayRoutines.map((routine) => ({ id: routine.id, title: routine.title, note: routine.notes, category: `${DOMAIN_LABELS[routine.domainKey as keyof typeof DOMAIN_LABELS] ?? routine.domainKey} routine`, status: routineStatus(routine), startAt: routine.startAt, endAt: routine.endAt, objectiveId: null })),
   ]);
 
@@ -183,6 +184,7 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
 
   function eventTime(event: ExternalCalendarEvent) {
     if (event.allDay) return "All day";
+    if (event.kind === "reminder") return timeLabel(event.startAt);
     return `${timeLabel(event.startAt)}–${timeLabel(event.endAt)}`;
   }
 
@@ -244,11 +246,11 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
             </section>}
 
             {dayExternal.length > 0 && <section className="mt-4" aria-labelledby="synced-calendars-heading">
-              <h5 id="synced-calendars-heading" className="text-sm font-semibold text-slate-300">Synced calendars</h5>
+              <h5 id="synced-calendars-heading" className="text-sm font-semibold text-slate-300">Synced calendars{dayExternal.some((event) => event.kind === "reminder") ? " & reminders" : ""}</h5>
               <div className="mt-2 space-y-2">
                 {dayExternal.map((event) => <button key={event.id} type="button" onClick={() => setSelectedExternal(event)} className="block min-h-11 w-full rounded-lg border p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300" style={{ borderColor: event.color, backgroundColor: `${event.color}22` }}>
                   <span className="block font-semibold">{event.title}</span>
-                  <span className="mt-0.5 block text-xs" style={{ color: event.color }}>{event.calendarName}</span>
+                  <span className="mt-0.5 block text-xs" style={{ color: event.kind === "reminder" ? "#fcd34d" : event.color }}>{event.kind === "reminder" ? "Apple Reminders · " : ""}{event.calendarName}</span>
                   <span className="mt-1 block text-sm text-slate-300">{eventTime(event)}{event.location ? ` · ${event.location}` : ""}</span>
                 </button>)}
               </div>
@@ -321,6 +323,12 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
             <div className="flex items-center justify-between gap-3 px-1 pb-3">
               <h4 id="day-timeline-heading" className="font-semibold">Day timeline</h4>
             </div>
+            {allDayReminders.length > 0 && <div className="mb-2 flex flex-wrap gap-2" aria-label="All-day reminders">
+              {allDayReminders.map((reminder) => <button key={reminder.id} type="button" onClick={() => setSelectedExternal(reminder)} className="min-h-11 min-w-0 rounded-lg border border-amber-700 bg-amber-950/60 px-3 py-2 text-left text-sm text-amber-100">
+                <span className="block break-words font-semibold">{reminder.title}</span>
+                <span className="text-xs text-amber-200">All-day reminder</span>
+              </button>)}
+            </div>}
             <div ref={timelineRef} className="lifeos-day-scroll relative overflow-y-auto overscroll-contain rounded-lg border border-slate-800 bg-slate-950" tabIndex={0} aria-label="Scrollable 24-hour timeline">
               <div className="relative h-[1152px] min-w-0 cursor-crosshair" onClick={emptySlot} aria-label="Tap an open time to create a block">
                 {Array.from({ length: 24 }, (_, hour) => (
@@ -360,9 +368,9 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
                     </button>
                   );
                   if (external) return (
-                    <button key={block.id} type="button" onClick={(event) => { event.stopPropagation(); setSelectedExternal(external); }} className="absolute z-10 min-h-11 overflow-hidden rounded-lg border px-2 py-1.5 text-left text-xs text-white shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ top: `${startMinute * 0.8}px`, height: `${Math.max(44, (endMinute - startMinute) * 0.8)}px`, width, left, borderColor: external.color, backgroundColor: `${external.color}dd` }} aria-label={`View synced event ${external.title}, ${eventTime(external)}, from ${external.calendarName}`}>
+                    <button key={block.id} type="button" onClick={(event) => { event.stopPropagation(); setSelectedExternal(external); }} className="absolute z-10 min-h-11 overflow-hidden rounded-lg border px-2 py-1.5 text-left text-xs text-white shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ top: `${startMinute * 0.8}px`, height: `${Math.max(44, (endMinute - startMinute) * 0.8)}px`, width, left, borderColor: external.color, backgroundColor: `${external.color}dd` }} aria-label={`View synced ${external.kind === "reminder" ? "reminder" : "event"} ${external.title}, ${eventTime(external)}, from ${external.calendarName}`}>
                       <span className="block truncate font-semibold">{external.title}</span>
-                      <span className="block truncate opacity-90">{eventTime(external)}</span>
+                      <span className="block truncate opacity-90">{external.kind === "reminder" ? "Reminder · " : ""}{eventTime(external)}</span>
                     </button>
                   );
                   return (
@@ -431,7 +439,7 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
         <span aria-hidden="true">•</span>
         <span>{unscheduledCount} unscheduled objective{unscheduledCount === 1 ? "" : "s"}</span>
         <span aria-hidden="true">•</span>
-        <span>{externalEvents.length} synced calendar event{externalEvents.length === 1 ? "" : "s"}</span>
+        <span>{externalEvents.length} synced item{externalEvents.length === 1 ? "" : "s"}</span>
         <span aria-hidden="true">•</span>
         <span>{visibleRoutines.length} routine occurrence{visibleRoutines.length === 1 ? "" : "s"} in view</span>
       </div>
@@ -439,15 +447,15 @@ export default function SemanticCalendar({ goals, blocks, externalEvents, routin
       {selectedExternal && <div className="lifeos-overlay fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedExternal(null); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="synced-event-title" className="w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border bg-slate-900 p-5 shadow-2xl" style={{ borderColor: selectedExternal.color }}>
           <button type="button" onClick={() => setSelectedExternal(null)} className={`${control} mb-4`}>← Close</button>
-          <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: selectedExternal.color }}><span className="h-3 w-3 rounded-full" style={{ backgroundColor: selectedExternal.color }} /><span>{selectedExternal.calendarName}</span><span className="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-400">Read only</span></div>
+          <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: selectedExternal.kind === "reminder" ? "#fcd34d" : selectedExternal.color }}><span className="h-3 w-3 rounded-full" style={{ backgroundColor: selectedExternal.color }} /><span>{selectedExternal.kind === "reminder" ? "Apple Reminders · " : ""}{selectedExternal.calendarName}</span><span className="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-400">Read only</span></div>
           <h3 id="synced-event-title" className="mt-3 text-2xl font-bold">{selectedExternal.title}</h3>
           <dl className="mt-5 space-y-4 text-sm">
-            <div><dt className="font-semibold text-slate-400">Time</dt><dd className="mt-1 text-base text-slate-100">{selectedExternal.allDay ? "All day" : `${new Intl.DateTimeFormat("en-US", { timeZone: LIFEOS_TIME_ZONE, dateStyle: "full", timeStyle: "short" }).format(new Date(selectedExternal.startAt))} – ${timeLabel(selectedExternal.endAt)}`}</dd></div>
+            <div><dt className="font-semibold text-slate-400">{selectedExternal.kind === "reminder" ? "Due" : "Time"}</dt><dd className="mt-1 text-base text-slate-100">{selectedExternal.allDay ? "All day" : `${new Intl.DateTimeFormat("en-US", { timeZone: LIFEOS_TIME_ZONE, dateStyle: "full", timeStyle: "short" }).format(new Date(selectedExternal.startAt))}${selectedExternal.kind === "reminder" ? "" : ` – ${timeLabel(selectedExternal.endAt)}`}`}</dd></div>
             {selectedExternal.location && <div><dt className="font-semibold text-slate-400">Location</dt><dd className="mt-1 whitespace-pre-wrap text-slate-100">{selectedExternal.location}</dd></div>}
             {selectedExternal.description && <div><dt className="font-semibold text-slate-400">Details</dt><dd className="mt-1 whitespace-pre-wrap leading-6 text-slate-200">{selectedExternal.description}</dd></div>}
           </dl>
           {selectedExternal.eventUrl && <a href={selectedExternal.eventUrl} target="_blank" rel="noreferrer" className="mt-5 inline-flex min-h-11 items-center rounded-lg border border-slate-600 px-4 py-2 font-semibold hover:bg-slate-800">Open event link ↗</a>}
-          <p className="mt-5 text-xs leading-5 text-slate-500">This event is synchronized from a public calendar feed. Edit it in the source calendar; LaunchPAD will update on the next refresh.</p>
+          <p className="mt-5 text-xs leading-5 text-slate-400">{selectedExternal.kind === "reminder" ? "Edit or complete this item in Apple Reminders." : "Edit this event in the source calendar to update it on the next refresh."}</p>
         </section>
       </div>}
       {selectedRoutine && <div className="lifeos-overlay fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedRoutine(null); }}>

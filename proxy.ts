@@ -86,6 +86,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  if (pathname === "/api/lifeos/apple-reminders/sync" && request.method === "POST") {
+    // The Mac bridge is authenticated by a write-only sync key in the route.
+    return NextResponse.next();
+  }
+
   const token = request.cookies.get(TEAM_COOKIE)?.value;
   const session = await verifySession(token);
 
