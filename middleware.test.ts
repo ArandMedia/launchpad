@@ -29,6 +29,16 @@ describe("LifeOS proxy boundaries", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
+  it("allows write-key authentication for Mac Reminders uploads on the internal domain only", async () => {
+    const path = "/api/lifeos/apple-reminders/sync";
+    const internal = await proxy(new NextRequest(`https://launchpad.example${path}`, { method: "POST" }));
+    const read = await proxy(new NextRequest(`https://launchpad.example${path}`));
+    const portal = await proxy(new NextRequest(`https://portal.example${path}`, { method: "POST", headers: { host: "portal.example" } }));
+    expect(internal.headers.get("x-middleware-next")).toBe("1");
+    expect(read.status).toBe(307);
+    expect(portal.status).toBe(404);
+  });
+
   it.each(["/lifeos", "/api/lifeos"])("returns a clean 404 to portal clients for %s", async (pathname) => {
     const token = await signSession({
       kind: "client",

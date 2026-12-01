@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.arandmedia.launchpad-reminders</string>
+  <key>CFBundleName</key>
+  <string>LaunchPAD Reminders</string>
+  <key>CFBundleExecutable</key>
+  <string>LaunchPADReminders</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>14.0</string>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>Send scheduled reminders from the lists you choose to your private LaunchPAD Calendar.</string>
+</dict>
+</plist>

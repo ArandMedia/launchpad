@@ -4,6 +4,7 @@ import { sync, type VEvent } from "node-ical";
 
 export type ExternalCalendarEvent = {
   id: string;
+  kind?: "reminder";
   feedId: string;
   calendarName: string;
   color: string;

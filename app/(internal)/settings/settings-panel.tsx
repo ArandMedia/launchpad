@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import CalendarIntegrations from "@/app/lifeos/integrations/calendar-integrations";
+import AppleRemindersSettings from "@/app/lifeos/integrations/apple-reminders-settings";
 import type { LandingPage, UserPreferences } from "@/lib/user-preferences";
 
 type SettingsTab = "general" | "integrations" | "account";
@@ -10,7 +11,7 @@ type Account = { name: string; email: string; role: "ADMIN" | "TEAM" };
 
 const tabs: Array<{ id: SettingsTab; label: string; detail: string }> = [
   { id: "general", label: "General", detail: "LaunchPAD defaults" },
-  { id: "integrations", label: "Integrations", detail: "Calendar feeds" },
+  { id: "integrations", label: "Integrations", detail: "Calendars & Reminders" },
   { id: "account", label: "Account", detail: "Profile & security" },
 ];
 
@@ -104,7 +105,11 @@ export default function SettingsPanel({ initialTab, initialAccount, initialPrefe
           </form>
         </section>}
 
-        {tab === "integrations" && <section className="rounded-2xl bg-slate-950 p-1 text-slate-100 shadow-sm sm:p-2" aria-labelledby="integrations-heading"><div className="px-4 pt-4 sm:px-5"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-300">Connections</p><h2 id="integrations-heading" className="mt-1 text-xl font-bold">Integrations</h2><p className="mt-2 text-sm leading-6 text-slate-400">Calendar subscriptions stay read-only and keep their existing labels and colors.</p></div><CalendarIntegrations /></section>}
+        {tab === "integrations" && <section className="space-y-4 rounded-2xl bg-slate-950 p-1 text-slate-100 shadow-sm sm:p-2" aria-labelledby="integrations-heading">
+          <div className="px-4 pt-4 sm:px-5"><h2 id="integrations-heading" className="text-xl font-bold">Integrations</h2></div>
+          <AppleRemindersSettings />
+          <CalendarIntegrations />
+        </section>}
 
         {tab === "account" && <div className="space-y-5">
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="profile-heading"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-700">Identity</p><h2 id="profile-heading" className="mt-1 text-xl font-bold text-slate-950">Account details</h2><form onSubmit={saveProfile} className="mt-5 max-w-xl space-y-4"><label className="block font-medium text-slate-800">Name<input required maxLength={100} value={account.name} onChange={(event) => setAccount({ ...account, name: event.target.value })} className={field} /></label><label className="block font-medium text-slate-800">Email<input required type="email" autoCapitalize="none" autoCorrect="off" value={account.email} onChange={(event) => setAccount({ ...account, email: event.target.value })} className={field} /></label><button disabled={busy} className={primary}>{busy ? "Saving…" : "Save account details"}</button></form></section>

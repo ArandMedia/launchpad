@@ -551,6 +551,16 @@ model LifeOSCalendarFeed {
   @@index([ownerId, active])
 }
 
+model LifeOSAppleReminders {
+  ownerId      String    @id
+  tokenHash    String    @unique
+  snapshotAt   DateTime?
+  lastSyncedAt DateTime?
+  ciphertext   String?
+  iv           String?
+  authTag      String?
+}
+
 // Append-only user-visible audit trail for LifeOS mutations.
 model LifeOSActivity {
   id         String   @id @default(cuid())

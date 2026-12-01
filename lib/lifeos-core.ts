@@ -85,3 +85,17 @@ export function decryptCalendarFeedUrl(record: { urlCiphertext: string; iv: stri
   return url;
 }
 
+export function encryptAppleReminders(payload: unknown) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey("lifeos-apple-reminders-v1"), iv);
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
+  return { ciphertext: ciphertext.toString("base64"), iv: iv.toString("base64"), authTag: cipher.getAuthTag().toString("base64") };
+}
+
+export function decryptAppleReminders(record: { ciphertext: string; iv: string; authTag: string }): unknown {
+  const decipher = createDecipheriv("aes-256-gcm", encryptionKey("lifeos-apple-reminders-v1"), Buffer.from(record.iv, "base64"));
+  decipher.setAuthTag(Buffer.from(record.authTag, "base64"));
+  const plain = Buffer.concat([decipher.update(Buffer.from(record.ciphertext, "base64")), decipher.final()]);
+  return JSON.parse(plain.toString("utf8"));
+}
+
