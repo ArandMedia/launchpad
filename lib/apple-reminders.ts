@@ -1,11 +1,15 @@
 import { createHash } from "node:crypto";
 import type { ExternalCalendarEvent } from "./calendar-feeds";
+import { decryptAppleReminders } from "./lifeos-core";
 import { addLocal, localRangeToUtc } from "./lifeos-time";
 
+export type AppleReminderItem = { id: string; title: string; dueAt: string | null; allDay: boolean; completed: boolean };
+export type AppleReminderList = { id: string; name: string; items: AppleReminderItem[] };
 type Reminder = { id: string; title: string; list: string; dueAt: string; allDay: boolean };
+type ReminderSnapshot = { lists: AppleReminderList[]; fullLists: boolean };
 
 export const appleRemindersTokenPattern = /^lpr_[A-Za-z0-9_-]{43}$/;
-export const maxAppleRemindersBody = 1_000_000;
+export const maxAppleRemindersBody = 3_000_000;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 
@@ -30,7 +34,7 @@ function limitedText(value: unknown, maxLength: number) {
   return typeof value === "string" && value.trim() && value.length <= maxLength ? value.trim() : null;
 }
 
-export function parseAppleReminders(value: unknown): Reminder[] | null {
+function parseLegacyAppleReminders(value: unknown): Reminder[] | null {
   if (!Array.isArray(value) || value.length > 2500) return null;
   const reminders = new Map<string, Reminder>();
   for (const entry of value) {
@@ -46,8 +50,55 @@ export function parseAppleReminders(value: unknown): Reminder[] | null {
   return [...reminders.values()];
 }
 
-export function appleReminderEvents(reminders: Reminder[], rangeStart: Date, rangeEnd: Date): ExternalCalendarEvent[] {
-  return reminders.flatMap((reminder) => {
+export function parseAppleRemindersSnapshot(value: unknown): ReminderSnapshot | null {
+  if (Array.isArray(value)) {
+    const reminders = parseLegacyAppleReminders(value);
+    if (!reminders) return null;
+    const lists = new Map<string, AppleReminderList>();
+    for (const { list: name, ...item } of reminders) {
+      const list = lists.get(name) ?? { id: name, name, items: [] };
+      list.items.push({ ...item, completed: false });
+      lists.set(name, list);
+    }
+    return { lists: [...lists.values()], fullLists: false };
+  }
+
+  if (!value || typeof value !== "object" || !("lists" in value) || !Array.isArray(value.lists) || value.lists.length > 1000) return null;
+  const lists: AppleReminderList[] = [];
+  const listIds = new Set<string>();
+  const reminderIds = new Set<string>();
+  for (const entry of value.lists) {
+    const id = limitedText(entry?.id, 300);
+    const name = limitedText(entry?.name, 150);
+    if (!id || !name || listIds.has(id) || !Array.isArray(entry.items)) return null;
+    listIds.add(id);
+    const items: AppleReminderItem[] = [];
+    for (const item of entry.items) {
+      const id = limitedText(item?.id, 300);
+      const title = limitedText(item?.title, 300);
+      if (!id || !title || reminderIds.has(id) || reminderIds.size >= 20_000) return null;
+      const { allDay, completed } = item;
+      const dueAt = item.dueAt ?? null;
+      if (typeof allDay !== "boolean" || typeof completed !== "boolean") return null;
+      if (dueAt === null ? allDay : typeof dueAt !== "string" || !(allDay ? allDayRange(dueAt) : appleRemindersTimestamp(dueAt))) return null;
+      reminderIds.add(id);
+      items.push({ id, title, dueAt, allDay, completed });
+    }
+    lists.push({ id, name, items });
+  }
+  return { lists, fullLists: true };
+}
+
+export const reminderSnapshotFields = { ciphertext: true, iv: true, authTag: true, lastSyncedAt: true } as const;
+
+export function readAppleReminders(record: { ciphertext: string | null; iv: string | null; authTag: string | null } | null) {
+  if (!record?.ciphertext || !record.iv || !record.authTag) return null;
+  return parseAppleRemindersSnapshot(decryptAppleReminders({ ciphertext: record.ciphertext, iv: record.iv, authTag: record.authTag }));
+}
+
+export function appleReminderEvents(lists: AppleReminderList[], rangeStart: Date, rangeEnd: Date): ExternalCalendarEvent[] {
+  return lists.flatMap((list) => list.items.flatMap((reminder) => {
+    if (!reminder.dueAt || reminder.completed) return [];
     const allDay = reminder.allDay ? allDayRange(reminder.dueAt) : null;
     const start = allDay?.start ?? new Date(reminder.dueAt);
     const end = allDay?.end ?? new Date(start.valueOf() + 60_000);
@@ -56,7 +107,7 @@ export function appleReminderEvents(reminders: Reminder[], rangeStart: Date, ran
       id: `apple-reminder:${reminder.id}`,
       feedId: "apple-reminders",
       kind: "reminder",
-      calendarName: reminder.list,
+      calendarName: list.name,
       color: "#b45309",
       title: reminder.title,
       startAt: start.toISOString(),
@@ -66,5 +117,5 @@ export function appleReminderEvents(reminders: Reminder[], rangeStart: Date, ran
       description: "",
       eventUrl: "",
     }];
-  });
+  }));
 }

@@ -13,33 +13,41 @@ struct ReminderList: Identifiable {
 struct SyncedReminder: Encodable {
     let id: String
     let title: String
-    let list: String
-    let dueAt: String
+    let dueAt: String?
     let allDay: Bool
+    let completed: Bool
 
-    init?(_ reminder: EKReminder, timestamps: ISO8601DateFormatter) {
-        guard !reminder.isCompleted, let due = reminder.dueDateComponents,
-              let year = due.year, let month = due.month, let day = due.day else { return nil }
+    init(_ reminder: EKReminder, timestamps: ISO8601DateFormatter) {
         let title = reminder.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let list = reminder.calendar.title.trimmingCharacters(in: .whitespacesAndNewlines)
         id = reminder.calendarItemIdentifier
         self.title = String(decoding: (title.isEmpty ? "Untitled reminder" : title).utf16.prefix(300), as: UTF16.self)
-        self.list = String(decoding: (list.isEmpty ? "Reminders" : list).utf16.prefix(150), as: UTF16.self)
+        completed = reminder.isCompleted
+        guard let due = reminder.dueDateComponents, let year = due.year,
+              let month = due.month, let day = due.day else {
+            dueAt = nil
+            allDay = false
+            return
+        }
         allDay = due.hour == nil
         var calendar = Calendar(identifier: .gregorian)
         if let zone = due.timeZone { calendar.timeZone = zone }
-        guard let date = calendar.date(from: due) else { return nil }
-        dueAt = allDay ? String(format: "%04d-%02d-%02d", year, month, day) : timestamps.string(from: date)
+        dueAt = allDay ? String(format: "%04d-%02d-%02d", year, month, day) : calendar.date(from: due).map { timestamps.string(from: $0) }
     }
+}
+
+struct SyncedList: Encodable {
+    let id: String
+    let name: String
+    let items: [SyncedReminder]
 }
 
 struct Snapshot: Encodable {
     let snapshotAt: String
-    let reminders: [SyncedReminder]
+    let lists: [SyncedList]
 }
 
 enum BridgeError: LocalizedError {
-    case permission, missingLists, unavailable, pairing, upload
+    case permission, missingLists, unavailable, pairing, tooLarge, upload
 
     var errorDescription: String? {
         switch self {
@@ -47,6 +55,7 @@ enum BridgeError: LocalizedError {
         case .missingLists: "A selected list is unavailable. Check iCloud Reminders or update your list selection."
         case .unavailable: "Reminders did not respond. The last successful sync is still in LaunchPAD."
         case .pairing: "The sync key was rejected. Create a new key in LaunchPAD settings."
+        case .tooLarge: "The selected lists are too large to sync together. Choose fewer lists and try again."
         case .upload: "LaunchPAD could not receive this sync. Try again in a moment."
         }
     }
@@ -80,6 +89,7 @@ enum SyncKeychain {
 final class RemindersBridge: ObservableObject {
     @Published private(set) var lists: [ReminderList] = []
     @Published var selection: Set<String> = []
+    @Published var allICloudLists = false
     @Published var inputKey = ""
     @Published private(set) var ready = false
     @Published private(set) var busy = false
@@ -91,20 +101,21 @@ final class RemindersBridge: ObservableObject {
     private let timestamps = ISO8601DateFormatter()
     private var key = ""
     private var timer: Timer?
+    var canSync: Bool { ready && (allICloudLists || !selection.isEmpty) && !busy }
 
     init() {
         timestamps.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         selection = Set(defaults.stringArray(forKey: "reminderLists") ?? [])
+        allICloudLists = defaults.bool(forKey: "allICloudReminderLists")
         key = SyncKeychain.load()
         ready = !key.isEmpty
         reloadLists()
         timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self, self.ready, !self.selection.isEmpty else { return }
-                await self.sync()
+                await self?.sync()
             }
         }
-        if ready && !selection.isEmpty { Task { await sync() } }
+        if canSync { Task { await sync() } }
     }
 
     private func reloadLists() {
@@ -161,36 +172,52 @@ final class RemindersBridge: ObservableObject {
     }
 
     func sync() async {
-        guard ready, !selection.isEmpty, !busy else { return }
+        guard canSync else { return }
         busy = true
         failed = false
         status = "Syncing…"
         let selected = selection
+        let syncAll = allICloudLists
         defer { busy = false }
         do {
             guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { throw BridgeError.permission }
             reloadLists()
-            let calendars = store.calendars(for: .reminder).filter { selected.contains($0.calendarIdentifier) }
-            guard calendars.count == selected.count else { throw BridgeError.missingLists }
+            let calendars = store.calendars(for: .reminder).filter { calendar in
+                if syncAll { return calendar.source.title.caseInsensitiveCompare("iCloud") == .orderedSame }
+                return selected.contains(calendar.calendarIdentifier)
+            }
+            guard !calendars.isEmpty, syncAll || calendars.count == selected.count else { throw BridgeError.missingLists }
 
             let snapshotAt = timestamps.string(from: Date())
-            let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: calendars)
+            let predicate = store.predicateForReminders(in: calendars)
             let reminders: [EKReminder]? = await withCheckedContinuation { continuation in
                 store.fetchReminders(matching: predicate) { continuation.resume(returning: $0) }
             }
             guard let reminders else { throw BridgeError.unavailable }
-            let items = reminders.compactMap { SyncedReminder($0, timestamps: timestamps) }
+            let byList = Dictionary(grouping: reminders) { $0.calendar.calendarIdentifier }
+            let lists = calendars.map { calendar in
+                let name = calendar.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                return SyncedList(
+                    id: calendar.calendarIdentifier,
+                    name: String(decoding: (name.isEmpty ? "Reminders" : name).utf16.prefix(150), as: UTF16.self),
+                    items: (byList[calendar.calendarIdentifier] ?? []).map { SyncedReminder($0, timestamps: timestamps) }
+                )
+            }
+            let count = lists.reduce(0) { $0 + $1.items.count }
+            let body = try JSONEncoder().encode(Snapshot(snapshotAt: snapshotAt, lists: lists))
+            guard count <= 20_000, body.count <= 3_000_000 else { throw BridgeError.tooLarge }
             var request = URLRequest(url: URL(string: "https://launchpad.arandmedia.com/api/lifeos/apple-reminders/sync")!)
             request.httpMethod = "POST"
             request.timeoutInterval = 20
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(Snapshot(snapshotAt: snapshotAt, reminders: items))
+            request.httpBody = body
             let (_, response) = try await URLSession.shared.data(for: request)
             switch (response as? HTTPURLResponse)?.statusCode {
             case 200:
                 defaults.set(Array(selected), forKey: "reminderLists")
-                status = "Synced \(items.count) scheduled reminder\(items.count == 1 ? "" : "s") at \(Date().formatted(date: .omitted, time: .shortened))."
+                defaults.set(syncAll, forKey: "allICloudReminderLists")
+                status = "Synced \(count) reminder\(count == 1 ? "" : "s") across \(lists.count) list\(lists.count == 1 ? "" : "s") at \(Date().formatted(date: .omitted, time: .shortened))."
             case 401: throw BridgeError.pairing
             default: throw BridgeError.upload
             }
@@ -209,7 +236,7 @@ struct LaunchPADRemindersApp: App {
         Window("LaunchPAD Reminders", id: "reminders") {
             VStack(alignment: .leading, spacing: 15) {
                 Text("Apple Reminders").font(.title.bold())
-                Text("Sync open reminders with due dates to LaunchPAD Calendar. Keep this app running on your Mac for updates every five minutes.")
+                Text("Sync your lists to LaunchPAD Reminders. Open reminders with due dates also appear on Calendar. Keep this app running for updates every five minutes.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Link("Open LaunchPAD Integrations", destination: URL(string: "https://launchpad.arandmedia.com/settings?tab=integrations")!)
@@ -220,25 +247,28 @@ struct LaunchPADRemindersApp: App {
                 if bridge.lists.isEmpty {
                     Button("Allow Reminders Access") { Task { await bridge.allowAccess() } }
                 } else {
-                    Text("Lists to sync").font(.headline)
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(bridge.lists) { list in
-                                Toggle("\(list.title) · \(list.account)", isOn: Binding(
-                                    get: { bridge.selection.contains(list.id) },
-                                    set: { selected in
-                                        if selected { bridge.selection.insert(list.id) }
-                                        else { bridge.selection.remove(list.id) }
-                                    }
-                                ))
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                    }.frame(maxHeight: 165).disabled(bridge.busy)
+                    Toggle("Sync all iCloud lists", isOn: $bridge.allICloudLists).disabled(bridge.busy)
+                    if !bridge.allICloudLists {
+                        Text("Lists to sync").font(.headline)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(bridge.lists) { list in
+                                    Toggle("\(list.title) · \(list.account)", isOn: Binding(
+                                        get: { bridge.selection.contains(list.id) },
+                                        set: { selected in
+                                            if selected { bridge.selection.insert(list.id) }
+                                            else { bridge.selection.remove(list.id) }
+                                        }
+                                    ))
+                                }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }.frame(maxHeight: 165).disabled(bridge.busy)
+                    }
                 }
                 Toggle("Start at login", isOn: Binding(get: { bridge.loginItem }, set: bridge.updateLoginItem))
                 Button("Sync Now") { Task { await bridge.sync() } }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!bridge.ready || bridge.selection.isEmpty || bridge.busy)
+                    .disabled(!bridge.canSync)
                 if !bridge.status.isEmpty {
                     Text(bridge.status).foregroundStyle(bridge.failed ? Color.red : Color.secondary)
                 }
