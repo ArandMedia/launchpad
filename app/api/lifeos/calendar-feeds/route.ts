@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { lifeOSOwner } from "@/lib/lifeos-auth";
-import { decryptAppleReminders, decryptCalendarFeedUrl, encryptCalendarFeedUrl } from "@/lib/lifeos-core";
-import { appleReminderEvents, parseAppleReminders } from "@/lib/apple-reminders";
+import { decryptCalendarFeedUrl, encryptCalendarFeedUrl } from "@/lib/lifeos-core";
+import { appleReminderEvents, readAppleReminders, reminderSnapshotFields } from "@/lib/apple-reminders";
 import { fetchPublicCalendar, normalizePublicCalendarUrl, parsePublicCalendar, type ExternalCalendarEvent } from "@/lib/calendar-feeds";
 
 export const runtime = "nodejs";
@@ -43,20 +43,14 @@ export async function GET(req: NextRequest) {
   if (!range) return invalid("Choose a calendar range of three years or less");
   const [feeds, reminderSnapshot] = await Promise.all([
     db.lifeOSCalendarFeed.findMany({ where: { ownerId }, orderBy: { createdAt: "asc" } }),
-    db.lifeOSAppleReminders.findUnique({ where: { ownerId }, select: { ciphertext: true, iv: true, authTag: true } }),
+    db.lifeOSAppleReminders.findUnique({ where: { ownerId }, select: reminderSnapshotFields }),
   ]);
   const events: ExternalCalendarEvent[] = [];
-  if (reminderSnapshot?.ciphertext && reminderSnapshot.iv && reminderSnapshot.authTag) {
-    try {
-      const reminders = parseAppleReminders(decryptAppleReminders({
-        ciphertext: reminderSnapshot.ciphertext,
-        iv: reminderSnapshot.iv,
-        authTag: reminderSnapshot.authTag,
-      }));
-      if (reminders) events.push(...appleReminderEvents(reminders, range.start, range.end));
-    } catch {
-      // Keep calendar subscriptions available if one snapshot cannot be read.
-    }
+  try {
+    const snapshot = readAppleReminders(reminderSnapshot);
+    if (snapshot) events.push(...appleReminderEvents(snapshot.lists, range.start, range.end));
+  } catch {
+    // Keep calendar subscriptions available if one snapshot cannot be read.
   }
 
   await Promise.all(feeds.filter((feed) => feed.active).map(async (feed) => {

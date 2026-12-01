@@ -7,6 +7,7 @@ const groups = [
   { label: "Today", links: [
     ["Schedule", "/lifeos/today"],
     ["Decision Matrix", "/lifeos/decision-matrix"],
+    ["Reminders", "/lifeos/reminders"],
   ] },
   { label: "Plan", links: [
     ["Timeline", "/lifeos/timeline"],

@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { appleRemindersTimestamp, appleRemindersTokenHash, appleRemindersTokenPattern, maxAppleRemindersBody, parseAppleReminders } from "@/lib/apple-reminders";
+import { appleRemindersTimestamp, appleRemindersTokenHash, appleRemindersTokenPattern, maxAppleRemindersBody, parseAppleRemindersSnapshot } from "@/lib/apple-reminders";
 import { db } from "@/lib/db";
 import { encryptAppleReminders } from "@/lib/lifeos-core";
 
@@ -42,16 +42,16 @@ export async function POST(req: NextRequest) {
 
   const body = await readSnapshot(req);
   const snapshotAt = appleRemindersTimestamp(body?.snapshotAt);
-  const reminders = parseAppleReminders(body?.reminders);
+  const snapshot = parseAppleRemindersSnapshot(body?.lists === undefined ? body?.reminders : { lists: body.lists });
   const lastSyncedAt = new Date();
-  if (!snapshotAt || snapshotAt.valueOf() > lastSyncedAt.valueOf() + 5 * 60_000 || !reminders) {
+  if (!snapshotAt || snapshotAt.valueOf() > lastSyncedAt.valueOf() + 5 * 60_000 || !snapshot) {
     return respond({ error: "Invalid reminder snapshot" }, 400);
   }
 
   const stored = await db.lifeOSAppleReminders.updateMany({
     where: { ownerId, tokenHash, OR: [{ snapshotAt: null }, { snapshotAt: { lt: snapshotAt } }] },
-    data: { ...encryptAppleReminders(reminders), snapshotAt, lastSyncedAt },
+    data: { ...encryptAppleReminders(snapshot.fullLists ? { lists: snapshot.lists } : body.reminders), snapshotAt, lastSyncedAt },
   });
   if (!stored.count) return respond({ error: "Snapshot is out of date or the sync key has changed" }, 409);
-  return respond({ count: reminders.length });
+  return respond({ count: snapshot.lists.reduce((count, list) => count + list.items.length, 0) });
 }

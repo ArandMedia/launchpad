@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "@/app/components/StableLink";
 
 type Connection = { lastSyncedAt: string | null };
 const path = "/api/lifeos/apple-reminders";
@@ -64,13 +65,14 @@ export default function AppleRemindersSettings() {
 
   return <section className="mx-3 rounded-xl border border-slate-700 p-4 sm:mx-4" aria-labelledby="apple-reminders-heading">
     <h3 id="apple-reminders-heading" className="text-lg font-semibold">Apple Reminders</h3>
-    <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Show open reminders with a due date in Calendar. LaunchPAD Reminders runs on your Mac and syncs the lists you choose.</p>
+    <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Browse Apple Reminders by list. Open reminders with a due date also appear in Calendar. The Mac app can sync all iCloud lists or a selection.</p>
     <p className="mt-2 text-sm text-slate-400" aria-live="polite">
       {!loaded ? "Checking connection…" : connection?.lastSyncedAt ? `Last synced ${syncTime.format(new Date(connection.lastSyncedAt))}` : connection ? "Waiting for the first sync" : "Disconnected"}
     </p>
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" disabled={busy || !loaded || Boolean(token)} className={button} onClick={() => void update("POST")}>{connection ? "Replace sync key" : "Create sync key"}</button>
       {connection && <button type="button" disabled={busy} className={button} onClick={() => void update("DELETE")}>Disconnect</button>}
+      {connection?.lastSyncedAt && <Link href="/lifeos/reminders" className={`${button} inline-flex items-center`}>View Reminders</Link>}
     </div>
     {token && <div className="mt-3 space-y-2">
       <label className="block text-sm font-semibold" htmlFor="apple-reminder-key">Paste this key into LaunchPAD Reminders on your Mac</label>

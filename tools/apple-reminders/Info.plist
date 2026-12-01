@@ -11,10 +11,10 @@
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>2</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>NSRemindersFullAccessUsageDescription</key>
-  <string>Send scheduled reminders from the lists you choose to your private LaunchPAD Calendar.</string>
+  <string>Sync the reminder lists you choose to your private LaunchPAD account.</string>
 </dict>
 </plist>
