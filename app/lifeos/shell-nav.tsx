@@ -4,50 +4,47 @@ import Link from "@/app/components/StableLink";
 import { usePathname } from "next/navigation";
 
 const groups = [
-  { label: "Today", links: [
+  { label: "Progress", links: [
+    ["Progress", "/lifeos/progress"],
+  ] },
+  { label: "Activity", links: [
+    ["Overview", "/lifeos/activity"],
     ["Schedule", "/lifeos/today"],
-    ["Decision Matrix", "/lifeos/decision-matrix"],
     ["Reminders", "/lifeos/reminders"],
-  ] },
-  { label: "Plan", links: [
     ["Timeline", "/lifeos/timeline"],
-    ["Operation OMNIS", "/lifeos/omnis"],
-    ["ArandMedia", "/lifeos/arandmedia"],
   ] },
-  { label: "Track", links: [
-    ["Workouts", "/lifeos/workouts"],
+  { label: "Work", links: [
+    ["Work", "/lifeos/work"],
+  ] },
+  { label: "Review", links: [
+    ["Weekly review", "/lifeos/weekly-review"],
     ["Daily Review", "/lifeos/reviews"],
-    ["Health Log", "/lifeos/health-log"],
     ["Insights", "/lifeos/insights"],
-    ["Journal & Notes", "/lifeos/journal"],
   ] },
   { label: "More", links: [
-    ["Pillars", "/lifeos/pillars"],
-    ["Pillar Resources", "/lifeos/pillar-resources"],
-    ["Self & Purpose", "/lifeos/self"],
-    ["Settings", "/settings"],
+    ["More", "/lifeos/more"],
   ] },
 ] as const;
 
 export default function ShellNav() {
   const pathname = usePathname();
   const matches = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  const activeGroup = groups.find(({ links }) => links.some(([, href]) => matches(href))) ?? groups[0];
+  const activeGroup = groups.find(({ links }) => links.some(([, href]) => matches(href))) ?? groups[groups.length - 1];
 
   return <div className="lifeos-shell-nav">
-    <nav className="lifeos-nav-groups" aria-label="Calendar workspaces">
+    <nav className="lifeos-nav-groups" aria-label="LaunchPAD workspaces">
       {groups.map((group) => (
         <Link key={group.label} href={group.links[0][1]} aria-current={group === activeGroup ? "true" : undefined} className="lifeos-view-link">
           {group.label}
         </Link>
       ))}
     </nav>
-    <nav className="lifeos-nav-pages" aria-label={`${activeGroup.label} pages`}>
+    {activeGroup.links.length > 1 && <nav className="lifeos-nav-pages" aria-label={`${activeGroup.label} pages`}>
       {activeGroup.links.map(([label, href]) => (
         <Link key={href} href={href} aria-current={matches(href) ? "page" : undefined} className="lifeos-view-link">
           {label}
         </Link>
       ))}
-    </nav>
+    </nav>}
   </div>;
 }

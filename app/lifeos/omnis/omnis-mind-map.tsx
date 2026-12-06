@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/app/components/StableLink";
+import { DEFAULT_OMNIS_MISSION } from "@/lib/lifeos-domains";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 type Goal = {
@@ -32,7 +33,6 @@ type Position = { x: number; y: number; depth: number };
 
 const horizons = ["LIFETIME", "PHASE", "YEAR", "SPRINT", "MONTH", "WEEK", "DAY", "HOUR"] as const;
 const pinpointTypes = ["OUTCOME", "BRAND", "INFRASTRUCTURE", "PROGRAM", "PARTNERSHIP", "MILESTONE"] as const;
-const DEFAULT_MISSION = "Operation OMNIS is a lifelong project to establish universal access to the Commonwealth necessities—clean water, nutritious food, healthcare, education, and safe shelter—for every human on Earth.";
 const horizonLabel: Record<string, string> = {
   LIFETIME: "Life", PHASE: "Phase", YEAR: "Year", SPRINT: "13-week sprint", MONTH: "Month", WEEK: "Week", DAY: "Day", HOUR: "Hour",
 };
@@ -161,7 +161,7 @@ export default function OmnisMindMap() {
 
   if (!data && !error) return <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-400" role="status">Loading Operation OMNIS…</div>;
 
-  const missionText = mission?.desiredState || DEFAULT_MISSION;
+  const missionText = mission?.desiredState || DEFAULT_OMNIS_MISSION;
   const rootTitle = "Operation OMNIS";
   const rootSubtitle = missionText;
 

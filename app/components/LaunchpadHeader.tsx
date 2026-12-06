@@ -5,7 +5,7 @@ const navLink = "inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm fon
 
 function MainLinks({ showCalendar }: { showCalendar: boolean }) {
   return <>
-    {showCalendar && <a href="/lifeos" className={navLink}>Calendar</a>}
+    {showCalendar && <><a href="/lifeos/progress" className={navLink}>Progress</a><a href="/lifeos/today" className={navLink}>Calendar</a></>}
     <a href="/?view=projects" className={navLink}>Projects</a>
     <a href="/clients" className={navLink}>Clients</a>
     <a href="/reference/creative-engineering" className={navLink}>Creative Engineering</a>

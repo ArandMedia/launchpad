@@ -98,7 +98,7 @@ function InkCanvas({ strokes, onChange }: { strokes: InkStroke[]; onChange: (str
   </div>;
 }
 
-export default function JournalWorkspace() {
+export default function JournalWorkspace({ showImport = false }: { showImport?: boolean }) {
   const editorRef = useRef<HTMLElement>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -114,6 +114,7 @@ export default function JournalWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("Loading private writing…");
+  const [importing, setImporting] = useState(false);
 
   const selected = useMemo(() => entries.find((entry) => entry.id === selectedId) ?? null, [entries, selectedId]);
 
@@ -137,6 +138,29 @@ export default function JournalWorkspace() {
   function beginEdit(entry: Entry) {
     setSelectedId(entry.id); setKind(entry.kind); setTitle(entry.title); setBody(entry.body); setTags(entry.tags.join(", ")); setOccurredOn(entry.occurredOn.slice(0, 10)); setStrokes(parseInk(entry.inkData)); setEditing(true); setError("");
     window.requestAnimationFrame(() => editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  async function loadAppleNote(file: File | undefined) {
+    if (!file) return;
+    setImporting(true);
+    setError("");
+    try {
+      if (!/\.(md|markdown|txt)$/i.test(file.name) || file.size > 200_000) throw new Error("Choose a Markdown or text file under 200 KB.");
+      const contents = (await file.text()).replace(/^\uFEFF/, "").trim();
+      if (!contents || contents.length > 50_000 || contents.includes("\0")) throw new Error("Choose a text note with up to 50,000 characters.");
+      const heading = contents.match(/^#{1,6}[ \t]+(.+?)[ \t]*$/m)?.[1];
+      const noteTitle = (heading || file.name.replace(/\.(md|markdown|txt)$/i, "")).trim();
+      const hashtags = [...new Set(Array.from(contents.matchAll(/(?:^|\s)#([\p{L}\p{N}][\p{L}\p{N}_-]{0,38})/gu), (match) => match[1]))].slice(0, 19);
+      beginNew("NOTE");
+      setTitle(noteTitle.slice(0, 180) || "Imported note");
+      setBody(contents);
+      setTags(["apple-notes", ...hashtags].join(", "));
+      setStatus("Apple Notes draft loaded. Review your note before saving.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to open this note.");
+    } finally {
+      setImporting(false);
+    }
   }
 
   async function save(event: FormEvent) {
@@ -163,6 +187,17 @@ export default function JournalWorkspace() {
   return <div className="mt-5 space-y-5">
     <p className="sr-only" role="status" aria-live="polite">{status}</p>
     {error && <p role="alert" className="rounded-xl border border-red-700 bg-red-950/30 p-3 text-red-200">{error}</p>}
+
+    {showImport && <section className="rounded-2xl border border-slate-700 bg-slate-900 p-4">
+      <label className="block max-w-md text-sm font-semibold">Apple Notes export
+        <input type="file" accept=".md,.markdown,.txt" aria-describedby="notes-import-help" disabled={importing || busy || editing} onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          void loadAppleNote(file);
+        }} className="mt-2 block min-h-11 w-full min-w-0 text-sm text-slate-300 file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-violet-200 file:px-3 file:font-semibold file:text-violet-950 disabled:opacity-50" />
+      </label>
+      <p id="notes-import-help" className="mt-2 text-sm leading-6 text-slate-400">In Apple Notes, use Share → Export as Markdown. LaunchPAD opens the text as a draft so you can review it before saving.</p>
+    </section>}
 
     <section className="rounded-2xl border border-violet-800 bg-slate-900 p-4 sm:p-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

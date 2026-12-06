@@ -1,4 +1,4 @@
-export const landingPages = ["CALENDAR", "PROJECTS", "CLIENTS"] as const;
+export const landingPages = ["PROGRESS", "CALENDAR", "PROJECTS", "CLIENTS"] as const;
 
 export type LandingPage = (typeof landingPages)[number];
 
@@ -13,14 +13,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseUserPreferences(value: unknown, canUseCalendar: boolean): UserPreferences {
   const requested = isRecord(value) && landingPages.includes(value.defaultLanding as LandingPage)
     ? value.defaultLanding as LandingPage
-    : canUseCalendar ? "CALENDAR" : "PROJECTS";
+    : canUseCalendar ? "PROGRESS" : "PROJECTS";
 
   return {
-    defaultLanding: requested === "CALENDAR" && !canUseCalendar ? "PROJECTS" : requested,
+    defaultLanding: (requested === "PROGRESS" || requested === "CALENDAR") && !canUseCalendar ? "PROJECTS" : requested,
   };
 }
 
 export function landingHref(value: LandingPage) {
+  if (value === "PROGRESS") return "/lifeos/progress";
   if (value === "CALENDAR") return "/lifeos/today";
   if (value === "CLIENTS") return "/clients";
   return "/?view=projects";

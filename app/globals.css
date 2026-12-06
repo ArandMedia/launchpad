@@ -150,7 +150,7 @@ body:has(.lifeos-root) {
 }
 .lifeos-nav-groups {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: .25rem;
   border-radius: .875rem;
   background: rgb(15 23 42);
@@ -176,6 +176,9 @@ body:has(.lifeos-root) {
   touch-action: manipulation;
 }
 .lifeos-nav-groups .lifeos-view-link { padding-inline: .25rem; }
+@media (max-width: 420px) {
+  .lifeos-nav-groups .lifeos-view-link { font-size: .75rem; padding-inline: .125rem; }
+}
 .lifeos-view-switch .lifeos-view-link { border: 1px solid rgb(51 65 85); }
 .lifeos-view-link:hover { background: rgb(30 41 59); }
 .lifeos-view-link:focus-visible { outline: 2px solid rgb(196 181 253); outline-offset: 2px; }
