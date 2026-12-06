@@ -19,17 +19,19 @@ import InternalLayout from "./layout";
 describe("internal navigation", () => {
   beforeEach(() => { state.owner = false; });
 
-  it("shows Calendar as the first owner destination", async () => {
+  it("shows Progress first for the owner and keeps Calendar directly accessible", async () => {
     state.owner = true;
     const html = renderToStaticMarkup(await InternalLayout({ children: <main>Dashboard</main> }));
-    expect(html).toContain('href="/lifeos"');
+    expect(html).toContain('href="/lifeos/progress"');
+    expect(html).toContain('href="/lifeos/today"');
     expect(html).toContain(">Calendar<");
-    expect(html.indexOf(">Calendar<")).toBeLessThan(html.indexOf(">Projects<"));
+    expect(html.indexOf(">Progress<")).toBeLessThan(html.indexOf(">Calendar<"));
   });
 
   it("does not reveal the Calendar entry to another team user", async () => {
     const html = renderToStaticMarkup(await InternalLayout({ children: <main>Dashboard</main> }));
-    expect(html).not.toContain('href="/lifeos"');
+    expect(html).not.toContain('href="/lifeos/progress"');
+    expect(html).not.toContain('href="/lifeos/today"');
     expect(html).not.toContain(">Calendar<");
   });
 });

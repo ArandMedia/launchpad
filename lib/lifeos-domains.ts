@@ -1,4 +1,5 @@
 export const LIFEOS_DOMAINS = ["HEALTH", "WEALTH", "RELATIONSHIPS", "SELF", "ARANDMEDIA", "OMNIS"] as const;
+export const DEFAULT_OMNIS_MISSION = "Operation OMNIS is a lifelong project to establish universal access to the Commonwealth necessities—clean water, nutritious food, healthcare, education, and safe shelter—for every human on Earth.";
 export type LifeOSDomainKey = (typeof LIFEOS_DOMAINS)[number];
 
 export const DOMAIN_LABELS: Record<LifeOSDomainKey, string> = {

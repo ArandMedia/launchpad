@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import CalendarIntegrations from "@/app/lifeos/integrations/calendar-integrations";
 import AppleRemindersSettings from "@/app/lifeos/integrations/apple-reminders-settings";
-import type { LandingPage, UserPreferences } from "@/lib/user-preferences";
+import { landingPages, type LandingPage, type UserPreferences } from "@/lib/user-preferences";
 
 type SettingsTab = "general" | "integrations" | "account";
 type Account = { name: string; email: string; role: "ADMIN" | "TEAM" };
@@ -17,6 +17,7 @@ const tabs: Array<{ id: SettingsTab; label: string; detail: string }> = [
 
 const field = "mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200";
 const primary = "min-h-11 rounded-lg bg-violet-700 px-4 py-2 font-semibold text-white hover:bg-violet-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-700 disabled:cursor-not-allowed disabled:opacity-50";
+const landingLabels: Record<LandingPage, string> = { PROGRESS: "Progress", CALENDAR: "Calendar", PROJECTS: "Projects", CLIENTS: "Clients" };
 
 async function updateSettings(body: object) {
   const response = await fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -97,8 +98,8 @@ export default function SettingsPanel({ initialTab, initialAccount, initialPrefe
         {tab === "general" && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="general-heading">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-700">Platform</p><h2 id="general-heading" className="mt-1 text-xl font-bold text-slate-950">General</h2><p className="mt-2 text-sm leading-6 text-slate-600">Choose the first workspace you see after signing in or selecting the LaunchPAD logo.</p>
           <form onSubmit={savePreferences} className="mt-5 max-w-xl space-y-5">
-            <fieldset><legend className="font-semibold text-slate-900">Default landing page</legend><div className="mt-2 grid gap-2 sm:grid-cols-3">
-              {(["CALENDAR", "PROJECTS", "CLIENTS"] as LandingPage[]).filter((value) => value !== "CALENDAR" || canUseCalendar).map((value) => <label key={value} className={`flex min-h-14 cursor-pointer items-center gap-2 rounded-xl border p-3 ${preferences.defaultLanding === value ? "border-violet-500 bg-violet-50 text-violet-900" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}><input type="radio" name="defaultLanding" value={value} checked={preferences.defaultLanding === value} onChange={() => setPreferences({ defaultLanding: value })} className="accent-violet-700" /><span className="font-medium">{value === "CALENDAR" ? "Calendar" : value === "PROJECTS" ? "Projects" : "Clients"}</span></label>)}
+            <fieldset><legend className="font-semibold text-slate-900">Default landing page</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {landingPages.filter((value) => canUseCalendar || value === "PROJECTS" || value === "CLIENTS").map((value) => <label key={value} className={`flex min-h-14 cursor-pointer items-center gap-2 rounded-xl border p-3 ${preferences.defaultLanding === value ? "border-violet-500 bg-violet-50 text-violet-900" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}><input type="radio" name="defaultLanding" value={value} checked={preferences.defaultLanding === value} onChange={() => setPreferences({ defaultLanding: value })} className="accent-violet-700" /><span className="font-medium">{landingLabels[value]}</span></label>)}
             </div></fieldset>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600"><strong className="text-slate-900">Current platform behavior</strong><br />Archived projects and clients stay hidden from everyday lists, client portal access remains isolated, and Calendar uses Central Time.</div>
             <button disabled={busy} className={primary}>{busy ? "Saving…" : "Save general settings"}</button>

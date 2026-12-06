@@ -38,6 +38,7 @@ export async function PATCH(req: NextRequest) {
   if (body?.kind === "preferences") {
     const defaultLanding = body.defaultLanding as LandingPage;
     if (!landingPages.includes(defaultLanding)) return invalid("Choose a valid landing page");
+    if (defaultLanding === "PROGRESS" && !isLifeOSOwner(current.session)) return invalid("Progress is not available for this account");
     if (defaultLanding === "CALENDAR" && !isLifeOSOwner(current.session)) return invalid("Calendar is not available for this account");
     const existing = current.user.preferences && typeof current.user.preferences === "object" && !Array.isArray(current.user.preferences)
       ? current.user.preferences as Record<string, unknown>
