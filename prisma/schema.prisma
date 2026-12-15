@@ -593,3 +593,35 @@ model LifeOSJournalEntry {
   @@index([ownerId, occurredOn])
   @@index([ownerId, kind, updatedAt])
 }
+
+// Operation OMNIS binder library. The binder's text is private: the owner
+// uploads it from Operation OMNIS > Binder search and it lives only here,
+// never in this repository. One library per owner; uploading replaces it.
+model OmnisLibrary {
+  ownerId    String   @id
+  title      String
+  version    String   @default("")
+  adoptedOn  String   @default("")
+  sourceName String   @default("")
+  sections   Json     @default("[]")
+  entryCount Int      @default(0)
+  uploadedAt DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model OmnisLibraryEntry {
+  id           String @id @default(cuid())
+  ownerId      String
+  sectionCode  String
+  sectionTitle String
+  sectionOrder Int
+  order        Int
+  level        Int    @default(1)
+  heading      String
+  anchor       String
+  page         Int?
+  text         String @default("")
+
+  @@index([ownerId, sectionOrder, order])
+  @@index([ownerId, sectionCode, order])
+}
