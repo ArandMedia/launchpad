@@ -80,7 +80,7 @@ function UploadControl({ hasLibrary }: { hasLibrary: boolean }) {
   </div>;
 }
 
-export default function LibraryWorkspace({ library, initialQuery }: { library: LibraryDetails | null; initialQuery: string }) {
+export default function BinderSearch({ library, initialQuery }: { library: LibraryDetails | null; initialQuery: string }) {
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<OmnisSearchResult[]>([]);
   const [total, setTotal] = useState(0);

@@ -3,7 +3,6 @@ import Link from "@/app/components/StableLink";
 import { db } from "@/lib/db";
 import { lifeOSOwner } from "@/lib/lifeos-auth";
 import { highlightRanges, parseQuery, sectionCodeIsValid, sectionHref, splitHighlights, type OmnisSectionSummary, type ParsedQuery } from "@/lib/omnis-library";
-import OmnisTabs from "../../omnis-tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -49,12 +48,11 @@ export default async function OmnisSectionPage({ params, searchParams }: { param
   const next = sections[index + 1];
   const parsed = parseQuery(rawQuery);
   const query = parsed.terms.length || parsed.phrases.length ? parsed : null;
-  const backHref = `/lifeos/omnis/library${rawQuery.trim() ? `?q=${encodeURIComponent(rawQuery.trim())}` : ""}`;
+  const backHref = `/lifeos/omnis${rawQuery.trim() ? `?q=${encodeURIComponent(rawQuery.trim())}` : ""}#binder-search`;
 
   return <>
-    <OmnisTabs current="library" />
     <article className="rounded-2xl border border-slate-700 bg-slate-900 p-4 sm:p-6">
-      <Link href={backHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-violet-300 hover:text-violet-200">{rawQuery.trim() ? "← Back to results" : "← Binder directory"}</Link>
+      <Link href={backHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-violet-300 hover:text-violet-200">{rawQuery.trim() ? "← Back to results" : "← Back to Operation OMNIS"}</Link>
       <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-violet-300">{library.title} · {code === "A" ? "Appendix" : code === "R" ? "Reference" : `Section ${code}`}</p>
       <h2 className="mt-1 text-2xl font-bold sm:text-3xl">{section.title}</h2>
       <p className="mt-1 text-sm text-slate-400">{[section.status, section.startPage ? `begins on binder page ${section.startPage}` : ""].filter(Boolean).join(" · ")}</p>

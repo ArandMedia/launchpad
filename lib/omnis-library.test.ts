@@ -95,6 +95,6 @@ describe("Omnis binder search", () => {
   });
 
   it("links to the section and heading", () => {
-    expect(sectionHref("VIII", "8-3-capital-allocation-order", "capital")).toBe("/lifeos/omnis/library/VIII?q=capital#8-3-capital-allocation-order");
+    expect(sectionHref("VIII", "8-3-capital-allocation-order", "capital")).toBe("/lifeos/omnis/binder/VIII?q=capital#8-3-capital-allocation-order");
   });
 });

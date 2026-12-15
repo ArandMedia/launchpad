@@ -408,5 +408,5 @@ export function splitHighlights(text: string, ranges: [number, number][]) {
 
 export function sectionHref(code: string, anchor?: string, query?: string) {
   const params = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-  return `/lifeos/omnis/library/${encodeURIComponent(code)}${params}${anchor ? `#${anchor}` : ""}`;
+  return `/lifeos/omnis/binder/${encodeURIComponent(code)}${params}${anchor ? `#${anchor}` : ""}`;
 }
