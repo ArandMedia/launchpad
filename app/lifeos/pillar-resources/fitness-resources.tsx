@@ -2,17 +2,18 @@
 
 import { useState } from "react";
 import ExercisePlanner from "./exercise-planner";
+import MyProgram from "./my-program";
 import WorkoutTracker from "./workout-tracker";
 import type { PlannedWorkoutHandoff } from "@/lib/lifeos-exercises";
 import ViewSwitch from "../view-switch";
 
-const views = [["week", "Week Plan"], ["catalog", "Exercises"], ["log", "Workout Log"]] as const;
+const views = [["program", "My Program"], ["week", "Week Plan"], ["catalog", "Exercises"], ["log", "Workout Log"]] as const;
 type WorkoutView = (typeof views)[number][0];
 
 export default function FitnessResources() {
   const [plannedWorkout, setPlannedWorkout] = useState<PlannedWorkoutHandoff | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [view, setView] = useState<WorkoutView>("week");
+  const [view, setView] = useState<WorkoutView>("program");
   const [logOpened, setLogOpened] = useState(false);
 
   function changeView(next: WorkoutView) {
@@ -22,7 +23,8 @@ export default function FitnessResources() {
 
   return <div className="mt-4 space-y-4">
     <ViewSwitch label="Workout views" views={views} current={view} onChange={changeView} />
-    <div hidden={view === "log"}>
+    {view === "program" && <MyProgram />}
+    <div hidden={view === "log" || view === "program"}>
       <ExercisePlanner view={view === "catalog" ? "catalog" : "week"} refreshKey={refreshKey}
         onBrowse={() => setView("catalog")}
         onLogPlan={(plan) => { setPlannedWorkout(plan); changeView("log"); }}
