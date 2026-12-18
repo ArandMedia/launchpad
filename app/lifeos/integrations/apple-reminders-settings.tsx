@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "@/app/components/StableLink";
+import { pollWhileVisible } from "@/lib/visible-poll";
 
 type Connection = { lastSyncedAt: string | null };
 const path = "/api/lifeos/apple-reminders";
@@ -32,8 +33,8 @@ export default function AppleRemindersSettings() {
       if (!controller.signal.aborted) setError("Unable to load Apple Reminders settings.");
     });
     refresh();
-    const timer = window.setInterval(refresh, 30_000);
-    return () => { controller.abort(); window.clearInterval(timer); };
+    const stop = pollWhileVisible(refresh, 30_000);
+    return () => { controller.abort(); stop(); };
   }, []);
 
   async function update(method: "POST" | "DELETE") {

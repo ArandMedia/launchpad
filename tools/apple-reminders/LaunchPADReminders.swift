@@ -219,6 +219,9 @@ final class RemindersBridge: ObservableObject {
                 defaults.set(syncAll, forKey: "allICloudReminderLists")
                 status = "Synced \(count) reminder\(count == 1 ? "" : "s") across \(lists.count) list\(lists.count == 1 ? "" : "s") at \(Date().formatted(date: .omitted, time: .shortened))."
             case 401: throw BridgeError.pairing
+            case 429:
+                // LaunchPAD accepts syncs every two hours so its database can sleep in between.
+                status = "Waiting for LaunchPAD's next sync window. Reminders sync every couple of hours."
             default: throw BridgeError.upload
             }
         } catch {

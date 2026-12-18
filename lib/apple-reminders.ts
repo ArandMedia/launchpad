@@ -119,3 +119,25 @@ export function appleReminderEvents(lists: AppleReminderList[], rangeStart: Date
     }];
   }));
 }
+
+// Neon's free plan puts the database to sleep after five idle minutes. The Mac helper posts
+// every five minutes, which kept the database awake around the clock and used up the month's
+// free compute. Syncs are accepted only in the first five minutes of every second hour (UTC),
+// so the database sleeps in between. Set APPLE_REMINDERS_SYNC_EVERY_HOURS to 1 for hourly
+// syncs, or to 0 to accept every sync again.
+export const appleRemindersSyncWindowMinutes = 5;
+
+export function appleRemindersSyncEveryHours(value = process.env.APPLE_REMINDERS_SYNC_EVERY_HOURS) {
+  if (value === undefined || value.trim() === "") return 2;
+  const hours = Number(value);
+  return Number.isInteger(hours) && hours >= 0 && hours <= 24 ? hours : 2;
+}
+
+// Seconds until the next sync window opens, or 0 when a sync is accepted now.
+export function appleRemindersSyncWait(now: Date, everyHours = appleRemindersSyncEveryHours()) {
+  if (everyHours === 0) return 0;
+  const minutesIntoDay = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const intoCycle = minutesIntoDay % (everyHours * 60);
+  if (intoCycle < appleRemindersSyncWindowMinutes) return 0;
+  return (everyHours * 60 - intoCycle) * 60 - now.getUTCSeconds();
+}
