@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appleReminderEvents, parseAppleRemindersSnapshot } from "./apple-reminders";
+import { appleReminderEvents, appleRemindersSyncHours, appleRemindersSyncWait, parseAppleRemindersSnapshot } from "./apple-reminders";
 
 const allDay = { id: "errands", title: "Call the library", list: "Personal", dueAt: "2026-11-01", allDay: true };
 const timed = { id: "work", title: "Confirm the booking", list: "Work", dueAt: "2026-11-01T20:30:00.000Z", allDay: false };
@@ -38,5 +38,30 @@ describe("Apple Reminders snapshots", () => {
     expect(snapshot.lists[1]).toEqual(lists[1]);
     expect(appleReminderEvents(snapshot.lists, new Date("2026-11-01"), new Date("2026-11-03")).map((event) => event.title)).toEqual([allDay.title]);
     expect(parseAppleRemindersSnapshot({ lists: [...lists, { ...lists[0], id: "duplicate-items" }] })).toBeNull();
+  });
+});
+
+describe("appleRemindersSyncWait", () => {
+  const at = (iso: string) => new Date(iso);
+  const hours = [3, 11, 17];
+  it("accepts syncs in the first five minutes of 3 AM, 11 AM and 5 PM Chicago time", () => {
+    expect(appleRemindersSyncWait(at("2026-12-18T09:00:00Z"), hours)).toBe(0); // 3:00 AM CST
+    expect(appleRemindersSyncWait(at("2026-12-18T17:04:59Z"), hours)).toBe(0); // 11:04 AM CST
+    expect(appleRemindersSyncWait(at("2026-12-18T23:02:00Z"), hours)).toBe(0); // 5:02 PM CST
+    expect(appleRemindersSyncWait(at("2026-07-01T08:01:00Z"), hours)).toBe(0); // 3:01 AM CDT
+  });
+  it("tells the caller how long to wait otherwise", () => {
+    expect(appleRemindersSyncWait(at("2026-12-18T17:05:00Z"), hours)).toBe(6 * 3600 - 300);
+    expect(appleRemindersSyncWait(at("2026-12-18T16:59:30Z"), hours)).toBe(30);
+    expect(appleRemindersSyncWait(at("2026-12-18T23:10:00Z"), hours)).toBe(9 * 3600 + 50 * 60);
+  });
+  it("accepts every sync when the schedule is turned off", () => {
+    expect(appleRemindersSyncWait(at("2026-12-18T17:30:00Z"), "always")).toBe(0);
+  });
+  it("reads the hours from the environment value", () => {
+    expect(appleRemindersSyncHours(undefined)).toEqual([3, 11, 17]);
+    expect(appleRemindersSyncHours("8, 20")).toEqual([8, 20]);
+    expect(appleRemindersSyncHours("*")).toBe("always");
+    expect(appleRemindersSyncHours("noon")).toEqual([3, 11, 17]);
   });
 });

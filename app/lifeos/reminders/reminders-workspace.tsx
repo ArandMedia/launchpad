@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "@/app/components/StableLink";
 import type { AppleReminderItem, AppleReminderList } from "@/lib/apple-reminders";
 import { LIFEOS_TIME_ZONE } from "@/lib/lifeos-time";
+import { pollWhileVisible } from "@/lib/visible-poll";
 
 type Snapshot = { connected: boolean; lastSyncedAt: string | null; fullLists: boolean; lists: AppleReminderList[] };
 type Status = "open" | "completed" | "all";
@@ -44,8 +45,8 @@ export default function RemindersWorkspace() {
       }
     }
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 60_000);
-    return () => { controller?.abort(); window.clearInterval(timer); };
+    const stop = pollWhileVisible(() => void refresh(), 60_000);
+    return () => { controller?.abort(); stop(); };
   }, []);
 
   const lists = useMemo(() => [...(data?.lists ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [data]);

@@ -8,6 +8,7 @@ import { LIFEOS_TIME_ZONE, addLocal, chicagoLocalToUtc, localRangeToUtc, utcToCh
 import { BLOCK_STATUSES, type BlockStatus, type TimeBlock } from "@/lib/lifeos-blocks";
 import { DOMAIN_LABELS, LIFEOS_DOMAINS, type LifeOSDomainKey } from "@/lib/lifeos-domains";
 import type { ExternalCalendarEvent } from "@/lib/calendar-feeds";
+import { pollWhileVisible } from "@/lib/visible-poll";
 import { routineOccurrenceKey, routineOccurrences, type RoutineOccurrenceRecord, type RoutineOccurrenceStatus, type ScheduledRoutine } from "@/lib/lifeos-routines";
 
 type Goal = {
@@ -139,13 +140,12 @@ export default function Workspace({ mode = "today", initialPlanningView = "calen
 
   useEffect(() => {
     if (mode === "reviews") return;
-    const timer = window.setInterval(() => {
+    return pollWhileVisible(() => {
       fetch("/api/lifeos/calendar-feeds", { cache: "no-store" })
         .then((response) => response.ok ? response.json() : null)
         .then((data) => { if (data) setExternalEvents(data.events ?? []); })
         .catch(() => undefined);
     }, 5 * 60_000);
-    return () => window.clearInterval(timer);
   }, [mode]);
 
   useEffect(() => {

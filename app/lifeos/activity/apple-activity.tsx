@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "@/app/components/StableLink";
 import type { ExternalCalendarEvent } from "@/lib/calendar-feeds";
 import { LIFEOS_TIME_ZONE } from "@/lib/lifeos-time";
+import { pollWhileVisible } from "@/lib/visible-poll";
 
 type Connections = {
   calendars?: { events: ExternalCalendarEvent[]; feeds: { active: boolean; lastError: string }[] };
@@ -34,8 +35,8 @@ export default function AppleActivity({ start, end }: { start: string; end: stri
       });
     }
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 5 * 60_000);
-    return () => { controller.abort(); window.clearInterval(timer); };
+    const stop = pollWhileVisible(() => void refresh(), 5 * 60_000);
+    return () => { controller.abort(); stop(); };
   }, [start, end]);
 
   const events = data?.calendars?.events.filter((event) => event.kind !== "reminder") ?? [];
