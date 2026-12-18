@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   const wait = appleRemindersSyncWait(new Date());
   if (wait > 0) {
     return NextResponse.json(
-      { error: "LaunchPAD accepts reminder syncs on a schedule so its database can sleep. Try again after Retry-After.", retryAfterSeconds: wait },
+      { error: "LaunchPAD accepts reminder syncs at 3 AM, 11 AM and 5 PM Central so its database can sleep. Try again after Retry-After.", retryAfterSeconds: wait },
       { status: 429, headers: { "Cache-Control": "private, no-store", "Retry-After": String(wait) } },
     );
   }

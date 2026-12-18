@@ -122,22 +122,41 @@ export function appleReminderEvents(lists: AppleReminderList[], rangeStart: Date
 
 // Neon's free plan puts the database to sleep after five idle minutes. The Mac helper posts
 // every five minutes, which kept the database awake around the clock and used up the month's
-// free compute. Syncs are accepted only in the first five minutes of every second hour (UTC),
-// so the database sleeps in between. Set APPLE_REMINDERS_SYNC_EVERY_HOURS to 1 for hourly
-// syncs, or to 0 to accept every sync again.
+// free compute. Syncs are now accepted only in the first five minutes of a few set hours,
+// Chicago time (3 AM, 11 AM and 5 PM by default), so the database sleeps in between.
+// APPLE_REMINDERS_SYNC_HOURS takes other hours ("3,11,17"), or "*" to accept every sync again.
 export const appleRemindersSyncWindowMinutes = 5;
+export const appleRemindersSyncTimeZone = "America/Chicago";
+const defaultSyncHours = [3, 11, 17];
 
-export function appleRemindersSyncEveryHours(value = process.env.APPLE_REMINDERS_SYNC_EVERY_HOURS) {
-  if (value === undefined || value.trim() === "") return 2;
-  const hours = Number(value);
-  return Number.isInteger(hours) && hours >= 0 && hours <= 24 ? hours : 2;
+export function appleRemindersSyncHours(value = process.env.APPLE_REMINDERS_SYNC_HOURS): number[] | "always" {
+  const text = value?.trim();
+  if (!text) return defaultSyncHours;
+  if (text === "*") return "always";
+  const hours = text.split(",").map((part) => Number(part.trim()));
+  return hours.length && hours.every((hour) => Number.isInteger(hour) && hour >= 0 && hour <= 23) ? hours : defaultSyncHours;
+}
+
+const chicagoClock = new Intl.DateTimeFormat("en-US", { timeZone: appleRemindersSyncTimeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
+
+function chicagoHourMinute(date: Date) {
+  const parts = chicagoClock.formatToParts(date);
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  return { hour: read("hour"), minute: read("minute") };
+}
+
+function inSyncWindow(date: Date, hours: number[]) {
+  const { hour, minute } = chicagoHourMinute(date);
+  return hours.includes(hour) && minute < appleRemindersSyncWindowMinutes;
 }
 
 // Seconds until the next sync window opens, or 0 when a sync is accepted now.
-export function appleRemindersSyncWait(now: Date, everyHours = appleRemindersSyncEveryHours()) {
-  if (everyHours === 0) return 0;
-  const minutesIntoDay = now.getUTCHours() * 60 + now.getUTCMinutes();
-  const intoCycle = minutesIntoDay % (everyHours * 60);
-  if (intoCycle < appleRemindersSyncWindowMinutes) return 0;
-  return (everyHours * 60 - intoCycle) * 60 - now.getUTCSeconds();
+export function appleRemindersSyncWait(now: Date, hours = appleRemindersSyncHours()) {
+  if (hours === "always" || inSyncWindow(now, hours)) return 0;
+  const startOfNextMinute = Math.floor(now.valueOf() / 60_000) * 60_000 + 60_000;
+  for (let minutes = 0; minutes <= 26 * 60; minutes++) {
+    const candidate = new Date(startOfNextMinute + minutes * 60_000);
+    if (inSyncWindow(candidate, hours)) return Math.ceil((candidate.valueOf() - now.valueOf()) / 1000);
+  }
+  return 60 * 60;
 }
