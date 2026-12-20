@@ -8,7 +8,7 @@ const sections = [
   ] },
   { title: "Work & legacy", links: [
     ["Projects", "/?view=projects"], ["Clients", "/clients"], ["ArandMedia", "/lifeos/arandmedia"],
-    ["Operation OMNIS", "/lifeos/omnis"], ["Decision Matrix", "/lifeos/decision-matrix"], ["Creative Engineering", "/reference/creative-engineering"],
+    ["Operation OMNIS", "/lifeos/omnis"], ["Decision Matrix", "/lifeos/decision-matrix"], ["Idea Engine", "/lifeos/idea-engine"], ["Creative Engineering", "/reference/creative-engineering"],
   ] },
   { title: "Account", links: [
     ["Settings", "/settings"], ["Integrations", "/settings?tab=integrations"],

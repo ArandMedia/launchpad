@@ -40,6 +40,16 @@ Integration records declare scopes, consent state, and retention. A real connect
 
 No connector displays synthetic provider data or a connected state before authorization exists.
 
+## Idea Engine
+
+Work > Idea Engine (`/lifeos/idea-engine`) is an exaptation finder. The owner describes a problem by the job it needs done; the engine frames it as functions (verb, object, conditions) with its main contradiction and ideal result, searches at least six other fields for things that already do that job, and returns matches in the form "used over here, would work over here", each with the math, evidence, a consensus note, risks and one cheap test with a cost, a time, a success signal and a stop signal.
+
+- The pure logic (input checks, prompt, report schema, scoring, Markdown export) lives in `lib/idea-engine.ts`; the Claude API call lives in `lib/idea-engine-model.ts`; the owner-only route is `app/api/lifeos/idea-engine/route.ts`.
+- A deep run lets the model use web search (up to 6 searches). Evidence is marked as found in live search only when its URL appeared in that run's search results.
+- Scores are computed in code from the model's 0 to 5 ratings. Priority weighs fit 25%, evidence 15%, affordability 20%, ease 15% and who it helps 25%, minus risk. Confidence rests on fit and evidence minus risk, and is capped at 55 with no live-search source and 75 with one.
+- Runs are saved in the browser's local storage only (last 20). Nothing is written to the database.
+- Needs `ANTHROPIC_API_KEY`; `IDEA_ENGINE_MODEL` is optional.
+
 ## Release and migration
 
 `prisma migrate deploy` runs against the non-pooled production URL during the Vercel build. The modular migration is additive: it adds goal classification columns and new tables/indexes/foreign keys. It does not drop, rename, or backfill personal content beyond the safe `OMNIS` default for existing goals.
