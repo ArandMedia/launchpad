@@ -91,6 +91,16 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  if (/^\/api\/exaptation\/(feed|cron)$/.test(pathname)) {
+    // The hand-off feed and the pulse schedule check their own bearer tokens.
+    return NextResponse.next();
+  }
+
+  if (/^\/e\/[a-z0-9-]{1,80}$/.test(pathname) || (/^\/api\/e\/[a-z0-9-]{1,80}$/.test(pathname) && request.method === "POST")) {
+    // Experiment pages the owner approved are public; drafts answer 404.
+    return NextResponse.next();
+  }
+
   const token = request.cookies.get(TEAM_COOKIE)?.value;
   const session = await verifySession(token);
 
