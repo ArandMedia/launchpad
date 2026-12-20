@@ -11,8 +11,8 @@ import { GET, POST } from "./route";
 import { STORE_KEYS } from "@/lib/exaptation-store";
 
 const item = (id: string, status: string) => ({ id, status, brief: `# Brief ${id}\n`, match: { thing: "T", targetField: id, confidence: 50, priority: 50 }, updatedAt: "", createdAt: "" });
-const request = (url: string, token?: string, init: RequestInit = {}) =>
-  new NextRequest(url, { ...init, headers: token ? { authorization: `Bearer ${token}` } : {} });
+const request = (url: string, token?: string, init: { method?: string; body?: string } = {}) =>
+  new NextRequest(url, { method: init.method, body: init.body, headers: token ? { authorization: `Bearer ${token}` } : undefined });
 
 describe("hand-off feed", () => {
   beforeEach(async () => {

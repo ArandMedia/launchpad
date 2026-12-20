@@ -94,7 +94,7 @@ describe("experiments", () => {
 describe("pulse", () => {
   it("collects free public posts, sorts them into themes and saves the day", async () => {
     const store = memoryStore();
-    const fetcher = vi.fn(async (url: string) => {
+    const fetcher = vi.fn(async (url: string, _init?: RequestInit) => {
       if (url.startsWith("https://hn.algolia.com/")) return reply({ hits: [{ title: "Ask HN: Is there a tool to split rent?", objectID: "1" }] });
       if (url.startsWith("https://api.stackexchange.com/")) return reply({ items: url.includes("site=money") ? [{ title: "How do I budget on irregular income?", link: "https://money.stackexchange.com/q/1" }] : [] });
       return tool("submit_themes", { themes: [{ name: "Irregular income", need: "Budget with uneven pay", postNumbers: [2] }] });
