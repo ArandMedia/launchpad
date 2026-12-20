@@ -40,6 +40,44 @@ Integration records declare scopes, consent state, and retention. A real connect
 
 No connector displays synthetic provider data or a connected state before authorization exists.
 
+## Exaptation Engine
+
+Work > Exaptation (`/lifeos/exaptation`) finds exaptations: things that already exist and already work in one field (a technology, material, method, biological trait, tool or business model) and the evidence that they would work as well or better in another. It is not an open-ended idea generator; every result names an existing thing in real use, where it is used now, where it would work, the mechanism, the math, evidence, demand, risks and one cheap test. Results without a named thing and its current use are dropped.
+
+### How a run works
+
+- Two starting points: thing first (name something that exists; it is broken into uses, positives, negatives and attributes) and problem first (describe a job by what it must do).
+- Three passes in one conversation with the model (`lib/exaptation-engine-model.ts`): break the subject into a tree of traits and sub-traits; search every level, including combinations of traits from different branches; then critique the candidates, check demand and submit the final report. The conversation only grows at the end, and the tool list never changes between passes.
+- Sources can come from any field. The default software focus favors targets a small team can build as software and limits software-to-software transfers to a third; physical builds are flagged and rank lower. "Any build" weighs everything equally.
+- A deep run lets the model use web search. Evidence counts as found in live search only when its URL appeared in that run's search results.
+- Scores are computed in code from the model's 0 to 5 ratings (`lib/exaptation-engine.ts`). Priority weighs fit, evidence, demand, affordability, ease, reach and (with the software focus) buildability as software, minus risk. Confidence rests on fit and evidence minus risk, capped at 55 with no live-search source and 75 with one.
+
+### Learning, spend and storage
+
+- Tracked cheap tests, ended experiments and hand-off outcomes are stored as results. Each run gets the newest passes and fails as lessons (`lessonsFrom` in `lib/exaptation-tracker.ts`). The tab shows the hit rate and the average confidence of passed against failed results.
+- Every paid call records its cost from the API's token counts (`lib/exaptation-spend.ts`). New work stops once the monthly cap is reached; a run skips web search in later passes once it nears the per-run cap. The hard ceiling is the spend limit on the API key in the Claude Console.
+- Server data lives as small private JSON documents in Vercel Blob under `exaptation/` (`lib/exaptation-store.ts`): the spend ledger, results, pulse days and digest, experiments and the hand-off queue. No database migration. Writes are last-write-wins, which suits one owner.
+- Run history and the personal trait catalog are kept in the browser.
+
+### Pulse (off until switched on)
+
+- Daily: free public posts from Hacker News (Ask HN) and Stack Exchange (money, parenting, workplace, diy, cooking, softwarerecs, webapps) are sorted into themes by one small model call. Weekly: themes that clearly grew are paired with an engine match in a digest (`lib/exaptation-pulse.ts`).
+- `vercel.json` schedules `/api/exaptation/cron?job=daily` at 11:00 UTC and `?job=weekly` on Mondays at 12:30 UTC. The route needs `CRON_SECRET` and does nothing unless `EXAPTATION_PULSE_ENABLED` is `true`. The owner can run either job by hand from the tab.
+- Reddit, app-store reviews and search trends would add a lot but need accounts or paid access, so they are not wired in.
+
+### Experiments
+
+- For any result, the engine drafts a small landing page, a post to copy and a success bar (`lib/exaptation-experiments.ts`). A draft is private. Only after the owner presses Approve is it served publicly at `/e/<slug>` (not indexed), where it counts visits and presses of one button and collects no personal details. Ending it scores passed, failed or inconclusive; passed and failed become lessons, and a pass goes to the hand-off queue. Nothing is posted to any outside account.
+
+### Hand-off queue and feed
+
+- Finds at or above the high-potential bar (priority 70 and confidence 60 by default), passed experiments and anything sent by hand are queued with a complete brief: the exaptation, math, demand, evidence, experiment results, who it is for, why it fits ArandMedia's principle, a suggested business model, software scope, first milestone, risks and the cheap test (`lib/exaptation-handoff.ts`). Marking a find worked or flopped teaches the engine.
+- Outside agents read the queue at `/api/exaptation/feed` with `Authorization: Bearer <EXAPTATION_HANDOFF_TOKEN>`:
+  - `GET /api/exaptation/feed?status=queued` returns `{ items: [...] }`, each with `id`, `status`, `match`, `extras` and `brief` (Markdown).
+  - `GET /api/exaptation/feed?status=queued&format=md` returns the briefs as one Markdown document, each starting with `<!-- id: ... -->`.
+  - `POST /api/exaptation/feed` with `{ "ids": ["..."], "action": "picked_up" }` marks briefs picked up.
+  - With no token set, the feed answers 404. The token can only read briefs and mark them picked up.
+
 ## Release and migration
 
 `prisma migrate deploy` runs against the non-pooled production URL during the Vercel build. The modular migration is additive: it adds goal classification columns and new tables/indexes/foreign keys. It does not drop, rename, or backfill personal content beyond the safe `OMNIS` default for existing goals.
