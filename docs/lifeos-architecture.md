@@ -78,6 +78,18 @@ Work > Exaptation (`/lifeos/exaptation`) finds exaptations: things that already 
   - `POST /api/exaptation/feed` with `{ "ids": ["..."], "action": "picked_up" }` marks briefs picked up.
   - With no token set, the feed answers 404. The token can only read briefs and mark them picked up.
 
+## The Garden
+
+Work > Garden takes the Exaptation Engine's hand-off finds through the rest of
+the idea engine: a free rule-based sieve, a garden plan (business structure,
+ArandMedia brand, the five business functions, unit economics and an issue tree
+of tests, made by one capped model call), a test-and-decide stage that suggests
+grow, replant or kill, and weekly nurturing that suggests prune or transplant.
+Customer feedback can be sent back to the Exaptation tab as a new problem.
+Grow and kill decisions mark the hand-off find worked or flopped, so the engine
+learns. Data lives in the private Blob document `exaptation/garden.json`. See
+`docs/garden-system.md`.
+
 ## Release and migration
 
 `prisma migrate deploy` runs against the non-pooled production URL during the Vercel build. The modular migration is additive: it adds goal classification columns and new tables/indexes/foreign keys. It does not drop, rename, or backfill personal content beyond the safe `OMNIS` default for existing goals.

@@ -9,7 +9,7 @@ export type TrackedTest = {
   key: string;
   // Where the result came from: a cheap test you ran, a self-run experiment,
   // or a find that was handed off and built.
-  source?: "test" | "experiment" | "handoff";
+  source?: "test" | "experiment" | "handoff" | "garden";
   runId: string;
   thing: string;
   targetField: string;
@@ -73,6 +73,6 @@ export function lessonsFrom(tests: TrackedTest[], limit = 8) {
     thing: test.thing,
     targetField: test.targetField,
     outcome: test.outcome as "passed" | "failed",
-    note: [test.source === "experiment" ? "from an experiment" : test.source === "handoff" ? "from a hand-off" : "", test.note].filter(Boolean).join(": "),
+    note: [test.source === "experiment" ? "from an experiment" : test.source === "handoff" ? "from a hand-off" : test.source === "garden" ? "from the Garden" : "", test.note].filter(Boolean).join(": "),
   }));
 }
