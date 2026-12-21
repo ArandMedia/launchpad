@@ -365,6 +365,12 @@ export default function ExaptationWorkspace() {
     setCurrent(saved[0] ?? null);
     setMyCatalog(parseCatalog(readStored(CATALOG_KEY)));
     clientApi<Learning>("/api/lifeos/exaptation/learning").then(setLearning).catch(() => undefined);
+    // The Garden sends customer feedback here as a new problem-first seed.
+    const problem = new URLSearchParams(window.location.search).get("problem")?.trim().slice(0, EXAPTATION_LIMITS.subject);
+    if (problem) {
+      setStart("problem");
+      setSubject(problem);
+    }
   }, []);
 
   useEffect(() => {

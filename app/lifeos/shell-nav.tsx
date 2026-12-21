@@ -16,6 +16,7 @@ const groups = [
   { label: "Work", links: [
     ["Work", "/lifeos/work"],
     ["Exaptation", "/lifeos/exaptation"],
+    ["Garden", "/lifeos/garden"],
   ] },
   { label: "Review", links: [
     ["Weekly review", "/lifeos/weekly-review"],

@@ -32,4 +32,5 @@ export const STORE_KEYS = {
   digest: "exaptation/pulse/digest.json",
   experiments: "exaptation/experiments.json",
   handoff: "exaptation/handoff.json",
+  garden: "exaptation/garden.json",
 } as const;
