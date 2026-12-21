@@ -6,13 +6,13 @@ import { exaptationEngineConfig } from "@/lib/exaptation-engine-model";
 import { budgetStatus } from "@/lib/exaptation-spend";
 import { VERDICTS, type Verdict } from "@/lib/garden-core";
 import {
-  GardenError, addFeedback, addSeed, compost, decide, gardenConfig, makePlan, markFeedbackSent, plantAnyway, prune, readGardenDoc,
+  GardenError, addFeedback, addSeed, analyzeSeed, compost, decide, gardenConfig, makePlan, markFeedbackSent, plantAnyway, prune, readGardenDoc,
   recordTest, removePlant, seedTray, transplant, water,
 } from "@/lib/garden-service";
 
-// A garden plan is one model call; give it room but not forever.
-export const maxDuration = 120;
-const PLAN_TIMEOUT_MS = 110_000;
+// A garden plan is one model call that writes four full plans; give it room.
+export const maxDuration = 300;
+const PLAN_TIMEOUT_MS = 285_000;
 
 const fail = () => NextResponse.json({ error: "Not found" }, { status: 404 });
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
@@ -54,13 +54,15 @@ export async function POST(req: NextRequest) {
         if (!match) return NextResponse.json({ error: "That find is missing details." }, { status: 400 });
         return NextResponse.json({ plant: await addSeed({ match, subject: str(body?.subject, 1200) }, deps) });
       }
+      case "analyze":
+        return NextResponse.json({ plant: await analyzeSeed(plantId, body?.profile, deps) });
       case "plant_anyway":
         return NextResponse.json({ plant: await plantAnyway(plantId, str(body?.note, 300), deps) });
       case "plan": {
         if (planning) return NextResponse.json({ error: "A garden plan is already being made. Wait for it to finish." }, { status: 409 });
         planning = true;
         try {
-          return NextResponse.json({ plant: await makePlan(plantId, { ...deps, signal: AbortSignal.timeout(PLAN_TIMEOUT_MS) }) });
+          return NextResponse.json({ plant: await makePlan(plantId, { ...deps, signal: AbortSignal.timeout(PLAN_TIMEOUT_MS) }, { structure: str(body?.structure, 40) }) });
         } finally {
           planning = false;
         }

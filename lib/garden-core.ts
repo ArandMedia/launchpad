@@ -1,5 +1,6 @@
 import type { ExaptationMatch } from "./exaptation-engine";
 import type { TrackedTest } from "./exaptation-tracker";
+import type { Kpi, Projection, SeedProfile, StructureAnalysis } from "./garden-structure";
 
 // The Garden: the rest of ArandMedia's idea engine, after the Exaptation
 // Engine plants a seed. See docs/garden-system.md for the full picture.
@@ -80,8 +81,25 @@ export type Economics = {
   affordabilityNote: string;
 };
 
+// A full plan for one part of the business: a short summary and sections of
+// concrete points. Used for the marketing plan, the sales plan, the delivery and
+// retention loop, and the financial book.
+export type Deliverable = { summary: string; sections: { heading: string; points: string[] }[] };
+export const DELIVERABLES = ["marketing", "sales", "delivery", "financialBook"] as const;
+export type DeliverableKey = (typeof DELIVERABLES)[number];
+export const DELIVERABLE_LABELS: Record<DeliverableKey, string> = {
+  marketing: "Marketing plan and strategy",
+  sales: "Sales plan and strategy",
+  delivery: "Delivery, satisfaction and retention loop",
+  financialBook: "Financial book",
+};
+
 export type GardenPlan = {
   structure: Structure;
+  // "data" when the structure is the one the benchmark scoring recommended;
+  // "owner" when Andrew picked another.
+  chosenBy?: "data" | "owner";
+  probability?: number;
   structureWhy: string;
   runnersUp: { structure: Structure; whyNot: string }[];
   brand: Brand;
@@ -92,6 +110,8 @@ export type GardenPlan = {
   principle: { whoStrugglesMost: string; howItLowersCost: string; resourcesGiven: string };
   keyQuestion: string;
   killCase: string;
+  deliverables?: Record<DeliverableKey, Deliverable>;
+  projection?: Projection;
   model: string;
   costUsd: number;
   createdAt: string;
@@ -127,7 +147,20 @@ export const VERDICTS = ["grow", "replant", "kill", "keep_testing"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 export type Decision = { verdict: Verdict; reasons: string[] };
 
-export type WeeklyMetrics = { week: string; revenueUsd: number; costUsd: number; customers: number; note: string };
+// One week of real numbers. costUsd is the cost to serve customers; the other
+// spend fields are optional so older entries still read.
+export type WeeklyMetrics = {
+  week: string;
+  revenueUsd: number;
+  costUsd: number;
+  customers: number;
+  note: string;
+  marketingUsd?: number;
+  otherCostUsd?: number;
+  leads?: number;
+  newCustomers?: number;
+  lostCustomers?: number;
+};
 export const CARE_SIGNALS = ["keep_watering", "prune", "transplant", "not_enough_data"] as const;
 export type CareSignal = (typeof CARE_SIGNALS)[number];
 
@@ -154,6 +187,11 @@ export type Plant = {
   compostReason?: string;
   // Structures and brands this seed was already planted in, so a replant tries new soil.
   triedEnvironments: { structure: Structure; brand: Brand; why: string }[];
+  // What the structure scorer knows about the seed, and its latest result.
+  profile?: SeedProfile;
+  analysis?: StructureAnalysis;
+  // The chosen structure's targets, tracked while the plant grows.
+  kpis?: Kpi[];
 };
 
 export type GardenDoc = { plants: Plant[] };
@@ -254,7 +292,31 @@ const emptyFunction = (): FunctionPlan => ({ plan: "", riskiestAssumption: "", f
 // Turns the model's raw tool input into a checked plan and a set of tests.
 // Every field is cut to length and every number clamped; anything missing is
 // left blank rather than invented.
-export function buildPlan(raw: unknown, meta: { model: string; costUsd: number; now: Date; makeId: () => string }): { plan: GardenPlan; tests: Hypothesis[] } {
+export function parseDeliverable(raw: unknown): Deliverable {
+  const input = obj(raw);
+  return {
+    summary: text(input.summary, GARDEN_LIMITS.text),
+    sections: list(input.sections)
+      .map((entry) => obj(entry))
+      .map((entry) => ({ heading: text(entry.heading, 120), points: list(entry.points).map((point) => text(point, 600)).filter(Boolean).slice(0, 12) }))
+      .filter((section) => section.heading && section.points.length)
+      .slice(0, 10),
+  };
+}
+
+// What the data side decided before the model wrote anything. When present,
+// it overrides the model: the structure, its runners-up and the numbers come
+// from the benchmark scoring, never from the model.
+export type PlanFacts = {
+  structure: Structure;
+  chosenBy: "data" | "owner";
+  probability: number;
+  runnersUp: { structure: Structure; whyNot: string }[];
+  economics: Economics;
+  projection: Projection;
+};
+
+export function buildPlan(raw: unknown, meta: { model: string; costUsd: number; now: Date; makeId: () => string; facts?: PlanFacts }): { plan: GardenPlan; tests: Hypothesis[] } {
   const input = obj(raw);
   const functionsRaw = obj(input.functions);
   const functions = Object.fromEntries(FUNCTIONS.map((key) => {
@@ -296,6 +358,18 @@ export function buildPlan(raw: unknown, meta: { model: string; costUsd: number; 
     costUsd: Math.round(meta.costUsd * 10000) / 10000,
     createdAt: meta.now.toISOString(),
   };
+  const deliverablesRaw = obj(input.deliverables);
+  if (Object.keys(deliverablesRaw).length) {
+    plan.deliverables = Object.fromEntries(DELIVERABLES.map((key) => [key, parseDeliverable(deliverablesRaw[key])])) as Record<DeliverableKey, Deliverable>;
+  }
+  if (meta.facts) {
+    plan.structure = meta.facts.structure;
+    plan.chosenBy = meta.facts.chosenBy;
+    plan.probability = meta.facts.probability;
+    plan.runnersUp = meta.facts.runnersUp;
+    plan.economics = { ...meta.facts.economics, affordabilityNote: plan.economics.affordabilityNote || meta.facts.economics.affordabilityNote };
+    plan.projection = meta.facts.projection;
+  }
   const tests = list(input.tests).map((entry) => obj(entry)).map((entry): Hypothesis => {
     const comparator = pick(entry.comparator, COMPARATORS, "at_least");
     let passAt = money(entry.passAt);
@@ -376,8 +450,21 @@ export function parseMetrics(raw: unknown, now: Date): WeeklyMetrics | null {
   const input = obj(raw);
   const week = text(input.week, 10) || isoWeek(now);
   if (!/^\d{4}-W\d{2}$/.test(week)) return null;
-  return { week, revenueUsd: money(input.revenueUsd), costUsd: money(input.costUsd), customers: count(input.customers), note: text(input.note, GARDEN_LIMITS.short) };
+  const optionalMoney = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : money(value));
+  const optionalCount = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : count(value));
+  const entry: WeeklyMetrics = { week, revenueUsd: money(input.revenueUsd), costUsd: money(input.costUsd), customers: count(input.customers), note: text(input.note, GARDEN_LIMITS.short) };
+  const extras = {
+    marketingUsd: optionalMoney(input.marketingUsd),
+    otherCostUsd: optionalMoney(input.otherCostUsd),
+    leads: optionalCount(input.leads),
+    newCustomers: optionalCount(input.newCustomers),
+    lostCustomers: optionalCount(input.lostCustomers),
+  };
+  for (const [key, value] of Object.entries(extras)) if (value !== undefined) (entry as Record<string, unknown>)[key] = value;
+  return entry;
 }
+
+export const weekProfit = (week: WeeklyMetrics) => week.revenueUsd - week.costUsd - (week.marketingUsd ?? 0) - (week.otherCostUsd ?? 0);
 
 export function upsertMetrics(metrics: WeeklyMetrics[], next: WeeklyMetrics) {
   return [...metrics.filter((entry) => entry.week !== next.week), next].sort((left, right) => left.week.localeCompare(right.week)).slice(-GARDEN_LIMITS.metrics);
@@ -388,7 +475,7 @@ export function careSignal(metrics: WeeklyMetrics[]): { signal: CareSignal; reas
   const weeks = [...metrics].sort((left, right) => left.week.localeCompare(right.week));
   if (weeks.length < 3) return { signal: "not_enough_data", reason: "Log at least three weeks to see a trend." };
   const last3 = weeks.slice(-3);
-  if (last3.every((week) => week.revenueUsd - week.costUsd < 0)) {
+  if (last3.every((week) => weekProfit(week) < 0)) {
     return { signal: "prune", reason: "It has lost money three weeks running. Cut the part that isn't working." };
   }
   const last4 = weeks.slice(-4);
@@ -397,10 +484,55 @@ export function careSignal(metrics: WeeklyMetrics[]): { signal: CareSignal; reas
   }
   const last5 = weeks.slice(-5);
   const growing = last5.length === 5 && last5.every((week, index) => index === 0 || week.customers > last5[index - 1].customers);
-  if (growing && last5.slice(-4).every((week) => week.revenueUsd - week.costUsd > 0)) {
+  if (growing && last5.slice(-4).every((week) => weekProfit(week) > 0)) {
     return { signal: "transplant", reason: "Profitable and growing four weeks running. It may be ready to scale up, move to a bigger brand, or sell." };
   }
   return { signal: "keep_watering", reason: "No clear trend yet. Keep logging each week." };
+}
+
+// ---- Tracking the plan's targets -------------------------------------------
+
+export type KpiStatus = { kpi: Kpi; actual: number | null; status: "on_track" | "off_track" | "no_data"; detail: string };
+
+const WEEKS_PER_MONTH = 52 / 12;
+const sum = (weeks: WeeklyMetrics[], pickValue: (week: WeeklyMetrics) => number | undefined) => {
+  const values = weeks.map(pickValue).filter((value): value is number => typeof value === "number");
+  return values.length ? values.reduce((total, value) => total + value, 0) : null;
+};
+
+// Reads the last four weeks against each target the plan set.
+export function kpiStatus(kpis: Kpi[], metrics: WeeklyMetrics[]): KpiStatus[] {
+  const weeks = [...metrics].sort((left, right) => left.week.localeCompare(right.week)).slice(-4);
+  const revenue = sum(weeks, (week) => week.revenueUsd);
+  const serve = sum(weeks, (week) => week.costUsd);
+  const marketing = sum(weeks, (week) => week.marketingUsd);
+  const leads = sum(weeks, (week) => week.leads);
+  const gained = sum(weeks, (week) => week.newCustomers);
+  const lost = sum(weeks, (week) => week.lostCustomers);
+  const avgCustomers = weeks.length ? weeks.reduce((total, week) => total + week.customers, 0) / weeks.length : 0;
+  const months = weeks.length / WEEKS_PER_MONTH;
+  const actualOf = (kpi: Kpi): number | null => {
+    switch (kpi.key) {
+      case "churn": return lost !== null && avgCustomers > 0 && months > 0 ? lost / avgCustomers / months : null;
+      case "acquisition": return marketing !== null && gained ? marketing / gained : null;
+      case "conversion": return gained !== null && leads ? gained / leads : null;
+      case "gross_margin": return revenue && serve !== null ? (revenue - serve) / revenue : null;
+      case "net": return weeks.length ? weeks.reduce((total, week) => total + weekProfit(week), 0) / months : null;
+      case "ltv_to_cac": {
+        if (!revenue || serve === null || !marketing || !gained || avgCustomers <= 0 || months <= 0) return null;
+        const monthlyGrossPerCustomer = (revenue - serve) / avgCustomers / months;
+        const churn = lost !== null && lost > 0 ? lost / avgCustomers / months : 1 / 36;
+        return (monthlyGrossPerCustomer * Math.min(36, 1 / churn)) / (marketing / gained);
+      }
+    }
+  };
+  return kpis.map((kpi) => {
+    const actual = actualOf(kpi);
+    if (actual === null || !Number.isFinite(actual)) return { kpi, actual: null, status: "no_data", detail: "Log the numbers this needs to see it." };
+    const rounded = Math.round(actual * 10000) / 10000;
+    const ok = kpi.better === "higher" ? rounded >= kpi.target : rounded <= kpi.target;
+    return { kpi, actual: rounded, status: ok ? "on_track" : "off_track", detail: ok ? "On target." : "Off target." };
+  });
 }
 
 export function isoWeek(date: Date) {

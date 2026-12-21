@@ -3,7 +3,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "@/app/components/StableLink";
 import { clientApi, clientErrorMessage } from "@/lib/client-api";
+import { DeliverablesView, KpiTable, StructurePanel } from "./garden-data";
 import type { HandoffItem } from "@/lib/exaptation-handoff";
+import { formatPercent } from "@/lib/garden-structure";
 import {
   BRAND_LABELS, CARE_LABELS, FUNCTIONS, FUNCTION_LABELS, PLANT_STAGES, STAGE_LABELS, STRUCTURE_LABELS, VERDICTS, VERDICT_LABELS,
   careSignal, economicsMath, exaptationLink, feedbackSubject, isoWeek, suggestDecision,
@@ -27,7 +29,7 @@ const field = "min-h-11 w-full rounded-lg border border-slate-600 bg-slate-800 p
 const usd = (value: number) => `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
 const stageIntro: Record<PlantStage, string> = {
-  seed: "Passed the sieve. Make a garden plan to pick its structure, brand and tests.",
+  seed: "Passed the sieve. Score every business structure against real data, then write the full plans for the best one.",
   planted: "Record each test's number. The Garden suggests grow, replant or kill once the must-pass tests are in.",
   growing: "Water it weekly with real numbers. The Garden says when to prune or transplant.",
   transplanted: "Scaled up, moved to a bigger brand, or sold.",
@@ -129,10 +131,7 @@ function PlantCard({ plant, busy, act, configured }: { plant: Plant; busy: strin
 
     {plant.triedEnvironments.length > 0 && <p className="mt-2 text-xs text-slate-400">Tried before: {plant.triedEnvironments.map((entry) => `${STRUCTURE_LABELS[entry.structure]} at ${BRAND_LABELS[entry.brand]}`).join("; ")}</p>}
 
-    {plant.stage === "seed" && <div className="mt-3 flex flex-wrap gap-2">
-      <button type="button" className={primary} disabled={Boolean(busy) || !configured} onClick={() => act(`plan:${plant.id}`, { action: "plan", id: plant.id }, 125_000)}>{busy === `plan:${plant.id}` ? "Making the plan..." : plant.triedEnvironments.length ? "Replant with a new plan" : "Make the garden plan"}</button>
-      {busy === `plan:${plant.id}` && <p role="status" className="w-full text-xs text-slate-400">This takes about a minute.</p>}
-    </div>}
+    {plant.stage === "seed" && <StructurePanel plant={plant} busy={busy} act={act} configured={configured} />}
 
     {plant.plan && plant.stage !== "seed" && <PlanView plant={plant} />}
     {plant.stage === "planted" && <TestsView plant={plant} busy={busy} act={act} />}
@@ -159,13 +158,14 @@ function PlanView({ plant }: { plant: Plant }) {
   const plan = plant.plan!;
   const math = economicsMath(plan.economics);
   return <details className="mt-3" open={plant.stage === "planted"}>
-    <summary className="cursor-pointer font-semibold text-emerald-200">Garden plan: {STRUCTURE_LABELS[plan.structure]} at {BRAND_LABELS[plan.brand]}</summary>
+    <summary className="cursor-pointer font-semibold text-emerald-200">Garden plan: {STRUCTURE_LABELS[plan.structure]} at {BRAND_LABELS[plan.brand]}{plan.probability !== undefined ? `, ${formatPercent(plan.probability, 0)} estimated chance of success` : ""}</summary>
     <div className="mt-2 space-y-3 text-slate-300">
+      {plan.chosenBy && <p className="text-xs text-slate-400">{plan.chosenBy === "data" ? "The data's pick from scoring every structure." : "Your pick over the data's top structure."}</p>}
       <p><span className="font-semibold text-slate-100">Why this structure:</span> {plan.structureWhy}</p>
       {plan.runnersUp.length > 0 && <ul className="text-xs text-slate-400">{plan.runnersUp.map((entry) => <li key={entry.structure}>Not {STRUCTURE_LABELS[entry.structure]}: {entry.whyNot}</li>)}</ul>}
       <p><span className="font-semibold text-slate-100">Why this brand:</span> {plan.brandWhy}{plan.brand === "new_brand" && plan.newBrandIdea ? ` Idea: ${plan.newBrandIdea}` : ""}</p>
       <div>
-        <p className="font-semibold text-slate-100">The five parts of the business</p>
+        <p className="font-semibold text-slate-100">The five parts of the business, in short</p>
         <ul className="mt-1 space-y-2">
           {FUNCTIONS.map((key) => <li key={key}>
             <p className="font-medium text-slate-200">{FUNCTION_LABELS[key]}</p>
@@ -180,6 +180,7 @@ function PlanView({ plant }: { plant: Plant }) {
       </p>
       {plan.economics.affordabilityNote && <p className="text-xs text-slate-400">Affordability: {plan.economics.affordabilityNote}</p>}
       <p><span className="font-semibold text-slate-100">Our principle:</span> for {plan.principle.whoStrugglesMost}. {plan.principle.howItLowersCost} {plan.principle.resourcesGiven}</p>
+      <DeliverablesView plan={plan} />
       <p className="rounded-lg border border-amber-500/40 bg-amber-950/20 p-2 text-amber-100"><span className="font-semibold">The case for killing it:</span> {plan.killCase}</p>
       <p className="text-xs text-slate-500">Plan cost {usd(plan.costUsd)} on {plan.createdAt.slice(0, 10)}.</p>
     </div>
@@ -240,32 +241,46 @@ function TestRow({ plantId, test, busy, act }: { plantId: string; test: Hypothes
   </li>;
 }
 
+const WEEK_FIELDS = [
+  ["revenueUsd", "Revenue ($)"],
+  ["costUsd", "Cost to serve ($)"],
+  ["marketingUsd", "Marketing spend ($)"],
+  ["otherCostUsd", "Other costs ($)"],
+  ["customers", "Paying customers now"],
+  ["newCustomers", "New customers"],
+  ["lostCustomers", "Customers lost"],
+  ["leads", "Visitors or sign-ups"],
+] as const;
+type WeekField = (typeof WEEK_FIELDS)[number][0];
+const emptyWeek = () => Object.fromEntries(WEEK_FIELDS.map(([key]) => [key, ""])) as Record<WeekField, string>;
+
 function NurtureView({ plant, busy, act }: { plant: Plant; busy: string; act: Act }) {
   const [week, setWeek] = useState(isoWeek(new Date()));
-  const [revenue, setRevenue] = useState("");
-  const [cost, setCost] = useState("");
-  const [customers, setCustomers] = useState("");
+  const [values, setValues] = useState(emptyWeek());
   const [note, setNote] = useState("");
   const care = careSignal(plant.metrics);
   async function save(event: FormEvent) {
     event.preventDefault();
-    const ok = await act(`water:${plant.id}`, { action: "water", id: plant.id, metrics: { week, revenueUsd: Number(revenue), costUsd: Number(cost), customers: Number(customers), note } });
-    if (ok) { setRevenue(""); setCost(""); setCustomers(""); setNote(""); }
+    const metrics: Record<string, unknown> = { week, note };
+    for (const [key] of WEEK_FIELDS) if (values[key].trim() !== "") metrics[key] = Number(values[key]);
+    const ok = await act(`water:${plant.id}`, { action: "water", id: plant.id, metrics });
+    if (ok) { setValues(emptyWeek()); setNote(""); }
   }
-  return <div className="mt-3 space-y-2">
+  return <div className="mt-3 space-y-3">
     <p className="font-semibold text-slate-100">{CARE_LABELS[care.signal]}: <span className="font-normal text-slate-300">{care.reason}</span></p>
+    <KpiTable plant={plant} />
     {plant.metrics.length > 0 && <table className="w-full text-left text-xs text-slate-300">
-      <thead className="text-slate-500"><tr><th>Week</th><th>Revenue</th><th>Costs</th><th>Customers</th></tr></thead>
-      <tbody>{plant.metrics.slice(-8).map((entry) => <tr key={entry.week}><td>{entry.week}</td><td>{usd(entry.revenueUsd)}</td><td>{usd(entry.costUsd)}</td><td>{entry.customers}</td></tr>)}</tbody>
+      <thead className="text-slate-500"><tr><th>Week</th><th>Revenue</th><th>All costs</th><th>Customers</th><th>New</th><th>Lost</th></tr></thead>
+      <tbody>{plant.metrics.slice(-8).map((entry) => <tr key={entry.week}><td>{entry.week}</td><td>{usd(entry.revenueUsd)}</td><td>{usd(entry.costUsd + (entry.marketingUsd ?? 0) + (entry.otherCostUsd ?? 0))}</td><td>{entry.customers}</td><td>{entry.newCustomers ?? "-"}</td><td>{entry.lostCustomers ?? "-"}</td></tr>)}</tbody>
     </table>}
     {plant.stage === "growing" && <>
-      <form onSubmit={save} className="grid gap-2 sm:grid-cols-5">
+      <form onSubmit={save} className="grid gap-2 sm:grid-cols-3">
         <label className="text-xs text-slate-400">Week<input value={week} onChange={(event) => setWeek(event.target.value)} className={`${field} mt-1`} placeholder="2027-W02" /></label>
-        <label className="text-xs text-slate-400">Revenue ($)<input value={revenue} onChange={(event) => setRevenue(event.target.value)} inputMode="decimal" className={`${field} mt-1`} /></label>
-        <label className="text-xs text-slate-400">Costs ($)<input value={cost} onChange={(event) => setCost(event.target.value)} inputMode="decimal" className={`${field} mt-1`} /></label>
-        <label className="text-xs text-slate-400">Customers<input value={customers} onChange={(event) => setCustomers(event.target.value)} inputMode="numeric" className={`${field} mt-1`} /></label>
+        {WEEK_FIELDS.map(([key, label]) => <label key={key} className="text-xs text-slate-400">{label}
+          <input value={values[key]} onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))} inputMode="decimal" className={`${field} mt-1`} />
+        </label>)}
+        <label className="text-xs text-slate-400 sm:col-span-2">Note<input value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} className={`${field} mt-1`} /></label>
         <div className="flex items-end"><button type="submit" className={button} disabled={Boolean(busy)}>Water it</button></div>
-        <label className="text-xs text-slate-400 sm:col-span-5">Note<input value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} className={`${field} mt-1`} /></label>
       </form>
       <CareButtons plant={plant} busy={busy} act={act} />
     </>}
