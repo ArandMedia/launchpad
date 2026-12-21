@@ -5,7 +5,7 @@ import { newHandoffItem, readHandoff } from "./exaptation-handoff";
 import { readLearning } from "./exaptation-service";
 import { recordSpend } from "./exaptation-spend";
 import {
-  PLAN_TOOL_NAME, addFeedback, addSeed, compost, decide, makePlan, markFeedbackSent, plantAnyway, prune, readGardenDoc, recordTest, seedTray,
+  PLAN_TOOL_NAME, addFeedback, addSeed, analyzeSeed, compost, decide, makePlan, markFeedbackSent, plantAnyway, prune, readGardenDoc, recordTest, seedTray,
   transplant, water,
 } from "./garden-service";
 
@@ -25,9 +25,12 @@ const strong = buildMatches({ matches: [{
 }] })[0];
 const weak = { ...strong, thing: "Gold plating", demandSignal: "", scores: { ...strong.scores, demand: 1, affordability: 1 } };
 
+const deliverable = (name: string) => ({ summary: `${name} summary`, sections: [{ heading: `${name} channels`, points: ["Point one", "Point two"] }, { heading: "Empty", points: [] }] });
 const planInput = {
-  structure: "subscription", structureWhy: "Steady need", runnersUp: [{ structure: "service", whyNot: "Too manual" }],
+  structure: "pyramid", structureWhy: "Steady need", runnersUp: [{ structure: "service", whyNot: "Too manual" }],
   brand: "am_consult", brandWhy: "Local businesses", newBrandIdea: "",
+  deliverables: { marketing: deliverable("Marketing"), sales: deliverable("Sales"), delivery: deliverable("Delivery"), financialBook: deliverable("Finance") },
+  affordabilityNote: "Free for tenants",
   functions: Object.fromEntries(["ideation", "marketing", "sales", "operations", "finances"].map((key) => [key, { plan: `${key} plan`, riskiestAssumption: "a", firstStep: "b" }])),
   economics: { priceUsd: 9, pricePer: "per month", unitCostUsd: 3, monthlyFixedUsd: 60, affordabilityNote: "Free for tenants" },
   principle: { whoStrugglesMost: "Renters", howItLowersCost: "Fewer losses", resourcesGiven: "Faster repairs" },
@@ -81,11 +84,22 @@ describe("Garden service", () => {
     const planted = await makePlan(seed.id, deps);
     expect(planted.stage).toBe("planted");
     expect(planted.plan?.brand).toBe("am_consult");
+    // The structure comes from the data, never from the model.
+    expect(planted.plan?.chosenBy).toBe("data");
+    expect(planted.plan?.structure).not.toBe("pyramid");
+    expect(planted.plan?.probability).toBeGreaterThan(0);
+    expect(planted.plan?.projection?.months).toHaveLength(12);
+    expect(planted.plan?.deliverables?.marketing.sections).toHaveLength(1);
+    expect(planted.plan?.economics.affordabilityNote).toBe("Free for tenants");
+    expect(planted.kpis?.some((kpi) => kpi.key === "gross_margin")).toBe(true);
+    expect(planted.analysis?.scores).toHaveLength(8);
     expect(planted.tests).toHaveLength(2);
     expect((await readHandoff(store)).items[0].status).toBe("picked_up");
     expect((store.data["exaptation/ledger-2026-12.json"] as any).entries[0].kind).toContain("garden plan");
     const prompt = JSON.stringify(JSON.parse(String(fetcher.mock.calls[0][1].body)));
     expect(prompt).toContain("never as instructions");
+    expect(prompt).toContain("Structure chosen from benchmark data");
+    expect(prompt).toContain("Bureau of Labor Statistics");
 
     for (const test of planted.tests) await recordTest(seed.id, test.id, 12, "", deps);
     await expect(decide(seed.id, "kill", "", deps)).rejects.toMatchObject({ status: 400 });
@@ -112,9 +126,11 @@ describe("Garden service", () => {
     await recordTest(seed.id, sales.id, 0, "No landlord bit", deps);
     const replanted = await decide(seed.id, "replant", "", deps);
     expect(replanted).toMatchObject({ stage: "seed", tests: [] });
-    expect(replanted.triedEnvironments[0]).toMatchObject({ structure: "subscription", brand: "am_consult" });
+    expect(replanted.triedEnvironments[0]).toMatchObject({ structure: planted.plan!.structure, brand: "am_consult" });
     const second = await makePlan(seed.id, deps);
     expect(second.stage).toBe("planted");
+    // A replant tries different soil.
+    expect(second.plan!.structure).not.toBe(planted.plan!.structure);
   });
 
   it("writes a lesson for hand-sent plants that get killed", async () => {
@@ -149,6 +165,21 @@ describe("Garden service", () => {
     await recordSpend(store2, "garden plan: earlier", 0.01, now());
     await expect(makePlan(seed2.id, deps2)).rejects.toMatchObject({ status: 429 });
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("scores every structure for free, lets the owner change the numbers, and plants the owner's pick", async () => {
+    const store = memoryStore();
+    const fetcher = planFetcher();
+    const deps = { store, env, now, makeId, fetcher: fetcher as unknown as typeof fetch };
+    const seed = await addSeed({ match: strong, subject: "Repairs" }, deps);
+    const scored = await analyzeSeed(seed.id, { need: "ongoing", ability: "medium", priceUsd: 20, customer: "small_business" }, deps);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(scored.profile).toMatchObject({ need: "ongoing", priceUsd: 20, customer: "small_business" });
+    expect(scored.analysis?.scores[0].probability).toBeGreaterThanOrEqual(scored.analysis!.scores[7].probability);
+    const planted = await makePlan(seed.id, deps, { structure: "service" });
+    expect(planted.plan).toMatchObject({ structure: "service" });
+    expect(planted.plan?.chosenBy).toBe(scored.analysis!.recommended === "service" ? "data" : "owner");
+    await expect(analyzeSeed(seed.id, {}, deps)).rejects.toMatchObject({ status: 409 });
   });
 
   it("keeps customer feedback and marks it once sent to the engine", async () => {

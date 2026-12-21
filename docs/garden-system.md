@@ -41,7 +41,33 @@ doesn't work, grow what does, and maybe sell it.
    - Not a repeat of something that already failed in the learning log.
    A seed that fails goes to the compost with its reasons. Andrew can still
    plant it anyway; that choice is recorded.
-3. **Garden plan (one small model call, cost-capped).** Matches the seed to
+3. **Garden plan, driven by data (Dec 21 rework).** Andrew: the garden is "an
+   actual like tool that runs through data points and metrics... of real data
+   to structure those five parts... what would be the best structure for
+   probability outcomes of success?"
+   - **Score every structure (free, no model).** `lib/garden-structure.ts`
+     runs all eight structures through the five parts against public
+     benchmarks in `lib/garden-benchmarks.ts`: BLS five-year establishment
+     survival by sector (the starting chance), NYU Stern (Damodaran) gross
+     margins by industry, Recurly churn, Shopify/Dynamic Yield and ChartMogul
+     conversion, marketplace take rates, and the 3:1 lifetime-value-to-cost and
+     12-month payback targets. The seed's own numbers (who pays, how often they
+     need it, ability to pay, price, cost to win a customer, fixed costs, new
+     customers a month) are starting guesses Andrew can change. Each structure
+     gets an estimated chance of success with every driver and source shown.
+     The data's pick is the most likely structure that keeps the affordability
+     rule (about $15 a month for people with little money, $60 for some).
+   - **Write the full plans (one capped model call).** For the chosen
+     structure: a marketing plan and strategy, a sales plan and strategy, a
+     delivery, satisfaction and retention loop, and a financial book. The model
+     is given the data and can't change the structure or the numbers; the
+     12-month projection, margin and break-even are computed in code.
+   - **Targets for execution.** The chosen structure's benchmarks become the
+     plan's targets (churn, cost to win a customer, lifetime value to cost,
+     conversion, gross margin, monthly profit), which the grow and nurture
+     stages track every week.
+
+   Earlier version of this stage, kept for reference. Matches the seed to
    its environment:
    - **Structure**: subscription, product, service, marketplace, licensing,
      data product, nonprofit or hybrid, with why, and why not the runners-up.
@@ -65,7 +91,9 @@ doesn't work, grow what does, and maybe sell it.
    - **Grow** when every must-pass part passes.
    - **Keep testing** otherwise.
    The suggestion is never applied by itself; Andrew presses the button.
-5. **Nurture.** Weekly watering: log revenue, costs, customers and a note.
+5. **Nurture.** Weekly watering: log revenue, cost to serve, marketing and
+   other spend, customers, new and lost customers, visitors and a note. Each
+   week is read against the plan's targets.
    The code reads the last weeks and suggests:
    - **Prune** when margin is negative three weeks running or customers fall
      three weeks running: cut the part that isn't working.
