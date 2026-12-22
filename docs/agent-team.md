@@ -49,7 +49,7 @@ without your yes.
 
 ## Checks on every pull request
 
-- **CI** (`.github/workflows/ci.yml`): `npm ci`, `npm run check` (Prisma
+- **CI** (`.github/workflows/ci.yml`, actions pinned to commit SHAs): `npm ci`, `npm run check` (Prisma
   generate, type check, every test) and `npm audit` for high or critical
   issues in production packages. Free on GitHub Actions; needs no secrets.
 - **Claude review** (`.github/workflows/claude-review.yml`): optional and
