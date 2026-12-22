@@ -203,7 +203,7 @@ export function dryRunMarkdown(result: DryRunResult) {
     "## 2. Garden: sieve, structure and plan",
     `- **Sieve:** ${plant.sieve!.passed ? "passed every check" : `stopped by ${plant.sieve!.checks.filter((check) => !check.passed).map((check) => check.label).join(", ")}`}.`,
     `- **Profile (starting assumptions):** ${profile.customer.replace("_", " ")}, need every month, little money to spend, ${usd(profile.priceUsd)} a month, ${usd(profile.acquisitionUsd)} to win a paying customer, ${usd(profile.monthlyFixedUsd)} fixed a month, ${profile.newCustomersPerMonth} new paying customers a month.`,
-    `- **Structure scoring:** ${analysis.scores.slice(0, 4).map((score) => `${STRUCTURE_LABELS[score.structure]} ${pct(score.probability)}`).join(", ")}. Data's pick: ${STRUCTURE_LABELS[analysis.recommended]}.`,
+    `- **Structure scoring (survival and profit together):** ${analysis.scores.slice(0, 4).map((score) => `${STRUCTURE_LABELS[score.structure]} ${pct(score.combined ?? score.probability)} (survival ${pct(score.probability)}, profit ${pct(score.profit?.score ?? 0)})`).join("; ")}. Data's pick: ${STRUCTURE_LABELS[analysis.recommended]}.`,
   ];
   if (first !== final) {
     lines.push(
@@ -212,7 +212,7 @@ export function dryRunMarkdown(result: DryRunResult) {
     );
   }
   lines.push(
-    `- **Plan:** ${STRUCTURE_LABELS[plan.structure]} at ${BRAND_LABELS[plan.brand]}, ${pct(chosen.probability)} estimated chance of success, ${plan.chosenBy === "data" ? "the data's pick" : "picked over the data's top pick (in this dry run the lead stood in for Andrew's pick)"}. All four plans written (stand-in words).`,
+    `- **Plan:** ${STRUCTURE_LABELS[plan.structure]} at ${BRAND_LABELS[plan.brand]}, ${pct(chosen.combined ?? chosen.probability)} on survival and profit together (${pct(chosen.probability)} estimated chance of surviving), ${plan.chosenBy === "data" ? "the data's pick" : "picked over the data's top pick (in this dry run the lead stood in for Andrew's pick)"}. All four plans written (stand-in words).`,
     `- **Tests:** ${plant.tests.length} (${plant.tests.filter((test) => test.mustPass).length} must-pass), results simulated at their pass lines, so the Garden suggests: ${suggestDecision(plant.tests).verdict.replace("_", " ")}.`,
     "",
     "## 3. Dev team: the product",

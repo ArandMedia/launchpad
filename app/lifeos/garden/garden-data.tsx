@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { DELIVERABLES, DELIVERABLE_LABELS, FUNCTIONS, FUNCTION_LABELS, STRUCTURE_LABELS, kpiStatus, type GardenPlan, type Plant, type Structure } from "@/lib/garden-core";
 import { SOURCES } from "@/lib/garden-benchmarks";
 import {
-  ABILITY, ABILITY_LABELS, CUSTOMERS, CUSTOMER_LABELS, NEEDS, NEED_LABELS, defaultProfile, formatPercent,
+  ABILITY, ABILITY_LABELS, CUSTOMERS, CUSTOMER_LABELS, NEEDS, NEED_LABELS, combinedOf, defaultProfile, formatPercent,
   type Kpi, type Projection, type SeedProfile, type StructureScore,
 } from "@/lib/garden-structure";
 
@@ -68,15 +68,15 @@ export function StructurePanel({ plant, busy, act, configured }: { plant: Plant;
     </form>
 
     {analysis && <div className="rounded-lg border border-slate-700 p-3">
-      <p className="font-semibold text-slate-100">Chance of success by structure</p>
-      <p className="text-xs text-slate-400">Starts from the share of new businesses in each sector still open after five years (BLS), then moves up or down with how this seed's numbers hold up in each part of the business. It's an estimate from benchmarks, not a promise.</p>
+      <p className="font-semibold text-slate-100">Survival and profit by structure</p>
+      <p className="text-xs text-slate-400">Survival starts from the share of new businesses in each sector still open after five years (BLS), then moves with how this seed's numbers hold up in each part of the business. Profit comes from the 12-month projection: how soon a month turns a profit, and where year one ends against its costs. They're ranked on both together, so a structure that survives but never makes money can't come out on top. Estimates from benchmarks, not promises.</p>
       <ul className="mt-2 space-y-2">
         {analysis.scores.map((score) => <StructureRow key={score.structure} score={score} recommended={score.structure === dataPick} />)}
       </ul>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="text-xs text-slate-400">Plant it as
           <select value={choice || dataPick || ""} onChange={(event) => setChoice(event.target.value as Structure)} className={`${field} mt-1`}>
-            {analysis.scores.map((score) => <option key={score.structure} value={score.structure}>{STRUCTURE_LABELS[score.structure]} ({formatPercent(score.probability, 0)}){score.structure === dataPick ? ", the data's pick" : ""}</option>)}
+            {analysis.scores.map((score) => <option key={score.structure} value={score.structure}>{STRUCTURE_LABELS[score.structure]} ({formatPercent(combinedOf(score), 0)}){score.structure === dataPick ? ", the data's pick" : ""}</option>)}
           </select>
         </label>
         <button type="button" className={primary} disabled={Boolean(busy) || !configured} onClick={() => act(`plan:${plant.id}`, { action: "plan", id: plant.id, structure: choice || dataPick }, 300_000)}>
@@ -98,13 +98,19 @@ function StructureRow({ score, recommended }: { score: StructureScore; recommend
     <details>
       <summary className="cursor-pointer">
         <span className="font-semibold text-slate-100">{STRUCTURE_LABELS[score.structure]}</span>
-        <span className="ml-2 text-slate-200">{formatPercent(score.probability, 0)}</span>
+        <span className="ml-2 text-slate-200">{formatPercent(combinedOf(score), 0)}</span>
+        <span className="ml-2 text-xs text-slate-400">survival {formatPercent(score.probability, 0)}{score.profit ? ` · profit ${formatPercent(score.profit.score, 0)}` : " · score again for profit"}</span>
         {recommended && <span className="ml-2 text-xs text-emerald-300">the data's pick</span>}
         {score.breaksAffordability && <span className="ml-2 text-xs text-rose-300">breaks the affordability rule</span>}
         <span className="mt-1 block text-xs text-slate-400">{FUNCTIONS.map((key) => <span key={key} className={`mr-3 ${scoreTone(score.functions[key].score)}`}>{FUNCTION_LABELS[key].split(" ")[0]} {formatPercent(score.functions[key].score, 0)}</span>)}</span>
       </summary>
       <div className="mt-2 space-y-1 text-xs text-slate-300">
         <p>Starting point: {formatPercent(score.baseRate)} of new businesses in its sector are still open after five years.</p>
+        {score.profit && <div>
+          <p className="font-medium text-slate-200">Profit: {formatPercent(score.profit.score, 0)}</p>
+          <ul className="ml-3 list-disc">{score.profit.drivers.map((driver, index) => <li key={index}>{driver.text}{driver.source ? <> (<SourceLink id={driver.source} />)</> : null}{driver.assumption ? " (your estimate or a rule of thumb)" : ""}</li>)}</ul>
+          <p className="mt-1 text-slate-400">Combined: the square root of survival times profit, so both have to be good.</p>
+        </div>}
         {FUNCTIONS.map((key) => <div key={key}>
           <p className="font-medium text-slate-200">{FUNCTION_LABELS[key]}: {formatPercent(score.functions[key].score, 0)}</p>
           <ul className="ml-3 list-disc">{score.functions[key].drivers.map((driver, index) => <li key={index}>{driver.text}{driver.source ? <> (<SourceLink id={driver.source} />)</> : null}{driver.assumption ? " (your estimate or a rule of thumb)" : ""}</li>)}</ul>

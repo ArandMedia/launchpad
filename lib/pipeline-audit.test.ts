@@ -6,7 +6,7 @@ import { AUDIT_STAGES, SIMULATED_MARK, auditMarkdown, auditPipeline } from "./pi
 import { runDryRun } from "./pipeline-dry-run";
 
 const now = new Date("2026-12-22T12:00:00Z");
-const { first, final } = runDryRun(now);
+const { final } = runDryRun(now);
 
 // The dry run with its stand-ins swapped for real-looking records.
 function clean(): { plant: Plant; release: ProductRelease; kit: LaunchKit } {
@@ -33,8 +33,11 @@ describe("pipeline audit", () => {
     expect(final.plant.tests.every((test) => test.note?.includes(SIMULATED_MARK))).toBe(true);
   });
 
-  it("blocks a structure that never makes a profit", () => {
-    expect(first.audit.blocks.some((finding) => finding.stage === "finance" && finding.check === "Makes a profit within 12 months")).toBe(true);
+  it("blocks a plan that never makes a profit", () => {
+    const { plant, release, kit } = clean();
+    const analysis = { ...plant.analysis!, profile: { ...plant.analysis!.profile, acquisitionUsd: 200 } };
+    const report = auditPipeline({ plant: { ...plant, analysis }, release, kit, now });
+    expect(report.blocks.some((finding) => finding.stage === "finance" && finding.check === "Makes a profit within 12 months")).toBe(true);
   });
 
   it("stops at the first missing stage", () => {
@@ -120,5 +123,13 @@ describe("pipeline audit", () => {
     const { plant, release, kit } = clean();
     const open = { ...plant, tests: plant.tests.map((test) => ({ ...test, status: "open" as const, result: undefined })) };
     expect(failed(auditPipeline({ plant: open, release, kit, now }))).toContain("The Garden said grow before the product goes to market");
+  });
+
+  it("blocks a Garden ranking that ignores profit or doesn't recompute", () => {
+    const { plant, release, kit } = clean();
+    const old = { ...plant.analysis!, scores: plant.analysis!.scores.map(({ profit: _profit, combined: _combined, ...rest }) => rest) };
+    expect(failed(auditPipeline({ plant: { ...plant, analysis: old }, release, kit, now }))).toContain("Structures are ranked on survival and profit together");
+    const fudged = { ...plant.analysis!, scores: plant.analysis!.scores.map((score, index) => (index === 0 ? { ...score, combined: 0.99 } : score)) };
+    expect(failed(auditPipeline({ plant: { ...plant, analysis: fudged }, release, kit, now }))).toContain("Structures are ranked on survival and profit together");
   });
 });

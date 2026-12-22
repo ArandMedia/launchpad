@@ -1,7 +1,7 @@
 import { MONEY_KINDS, gateCheck, hashContent } from "./approval-gate";
 import { BENCHMARKS, TARGETS } from "./garden-benchmarks";
 import { DELIVERABLES, DELIVERABLE_LABELS, STRUCTURE_LABELS, suggestDecision, type Plant } from "./garden-core";
-import { AFFORDABLE_CEILING, economicsFor, kpisFor, projectFinances } from "./garden-structure";
+import { AFFORDABLE_CEILING, combineScores, economicsFor, kpisFor, profitFor, projectFinances } from "./garden-structure";
 import { BUSINESS_ROLES, type LaunchKit, type ProductRelease } from "./business-team";
 
 // The pipeline auditor: one quality check for the whole chain, from the first
@@ -90,12 +90,21 @@ export function auditPipeline(input: { plant: Plant; release?: ProductRelease | 
     const fresh = projectFinances(plan.structure, profile);
     const projectionOk = Boolean(plan.projection) && plan.projection!.months.length === fresh.months.length && plan.projection!.months.every((row, index) => near(row.netUsd, fresh.months[index].netUsd) && near(row.cumulativeUsd, fresh.months[index].cumulativeUsd));
     add("garden", "Plan's 12-month projection recomputes to the same numbers", projectionOk, "block", projectionOk ? `Break-even month ${fresh.breakEvenMonth ?? "none within 12"}.` : plan.projection ? "The projection in the plan doesn't match a fresh calculation." : "No projection in the plan.");
+    const ranked = analysis.scores.every((score) => score.profit && score.combined !== undefined);
+    const rankedOk = ranked
+      && analysis.scores.every((score) => {
+        const fresh = profitFor(score.structure, profile);
+        return near(score.profit!.score, fresh.score, 0.0005) && score.profit!.breakEvenMonth === fresh.breakEvenMonth && near(score.combined!, combineScores(score.probability, fresh.score), 0.0005);
+      })
+      && analysis.scores.every((score, index) => index === 0 || analysis.scores[index - 1].combined! >= score.combined!);
+    add("garden", "Structures are ranked on survival and profit together", rankedOk, "block",
+      !ranked ? "This seed was scored before profit was part of the ranking; score it again." : rankedOk ? `Each structure has a survival chance, a profit score from the 12-month projection, and both combined; ranked by the combined score.` : "A profit or combined score doesn't match a fresh calculation, or the ranking is out of order.");
     const dataPick = analysis.scores.find((score) => score.structure === analysis.recommended)!;
     const dataPickBreakEven = projectFinances(analysis.recommended, profile).breakEvenMonth;
     add("garden", "The data's top pick can pay for itself", dataPickBreakEven !== null, "warn",
       dataPickBreakEven !== null
         ? `${STRUCTURE_LABELS[analysis.recommended]} makes a profit from month ${dataPickBreakEven}.`
-        : `${STRUCTURE_LABELS[analysis.recommended]} (${pct(dataPick.probability)} estimated chance) has no profitable month in the first year at these numbers${analysis.recommended === "nonprofit" ? "; it would need grants or donations, which the scoring doesn't model" : ""}. The scoring ranks survival, not profit.`);
+        : `${STRUCTURE_LABELS[analysis.recommended]} (${pct(dataPick.probability)} estimated chance) has no profitable month in the first year at these numbers${analysis.recommended === "nonprofit" ? "; it would need grants or donations, which the scoring doesn't model" : ""}. Pick another structure, or change the numbers.`);
     const expected = kpisFor(plan.structure, profile).map((kpi) => kpi.key).sort().join(",");
     const actual = (plant.kpis ?? []).map((kpi) => kpi.key).sort().join(",");
     add("garden", "Execution targets match the chosen structure", expected === actual, "warn", expected === actual ? `${plant.kpis!.length} targets tracked.` : "The targets the grow stage tracks don't match the chosen structure.");

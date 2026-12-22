@@ -158,7 +158,7 @@ function PlanView({ plant }: { plant: Plant }) {
   const plan = plant.plan!;
   const math = economicsMath(plan.economics);
   return <details className="mt-3" open={plant.stage === "planted"}>
-    <summary className="cursor-pointer font-semibold text-emerald-200">Garden plan: {STRUCTURE_LABELS[plan.structure]} at {BRAND_LABELS[plan.brand]}{plan.probability !== undefined ? `, ${formatPercent(plan.probability, 0)} estimated chance of success` : ""}</summary>
+    <summary className="cursor-pointer font-semibold text-emerald-200">Garden plan: {STRUCTURE_LABELS[plan.structure]} at {BRAND_LABELS[plan.brand]}{plan.probability !== undefined ? `, ${formatPercent(plan.probability, 0)} estimated chance of surviving` : ""}</summary>
     <div className="mt-2 space-y-3 text-slate-300">
       {plan.chosenBy && <p className="text-xs text-slate-400">{plan.chosenBy === "data" ? "The data's pick from scoring every structure." : "Your pick over the data's top structure."}</p>}
       <p><span className="font-semibold text-slate-100">Why this structure:</span> {plan.structureWhy}</p>

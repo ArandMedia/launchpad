@@ -12,7 +12,7 @@ import {
 } from "./garden-core";
 import { BENCHMARKS, sourceFor } from "./garden-benchmarks";
 import {
-  analyzeStructures, defaultProfile, formatPercent, kpisFor, parseProfile, planFactsFor,
+  analyzeStructures, combinedOf, defaultProfile, formatPercent, kpisFor, parseProfile, planFactsFor,
   type StructureAnalysis,
 } from "./garden-structure";
 
@@ -115,7 +115,7 @@ export async function analyzeSeed(id: string, rawProfile: unknown, deps: GardenD
     if (plant.stage !== "seed") throw new GardenError("Structures are scored while a seed waits to be planted.", 409);
     const profile = parseProfile(rawProfile, plant.profile ?? defaultProfile(plant.match));
     const analysis = analyzeStructures(plant.match, profile, nowOf(deps));
-    return { ...plant, profile, analysis, history: [...plant.history, event(nowOf(deps), `Scored structures: ${STRUCTURE_LABELS[analysis.recommended]} leads at ${formatPercent(analysis.scores[0].probability, 0)}`)] };
+    return { ...plant, profile, analysis, history: [...plant.history, event(nowOf(deps), `Scored structures on survival and profit: ${STRUCTURE_LABELS[analysis.recommended]} is the pick at ${formatPercent(combinedOf(analysis.scores.find((score) => score.structure === analysis.recommended) ?? analysis.scores[0]), 0)}`)] };
   });
 }
 
@@ -133,7 +133,7 @@ export function dataBrief(analysis: StructureAnalysis, structure: Structure, pic
   const profile = analysis.profile;
   const facts = planFactsFor(analysis, structure, pick);
   const lines = [
-    `Structure chosen from benchmark data: ${STRUCTURE_LABELS[structure]} (${facts.chosenBy === "data" ? "the data's top pick" : "Andrew's pick over the data's top pick"}), estimated ${formatPercent(chosen.probability, 0)} chance of success; base rate ${formatPercent(chosen.baseRate, 1)} five-year survival in its sector (${sourceFor(BENCHMARKS[structure].survival5y.source).publisher}).`,
+    `Structure chosen from benchmark data: ${STRUCTURE_LABELS[structure]} (${facts.chosenBy === "data" ? "the data's top pick" : "Andrew's pick over the data's top pick"}), ${formatPercent(combinedOf(chosen), 0)} on survival and profit together (estimated ${formatPercent(chosen.probability, 0)} chance of surviving; profit score ${formatPercent(chosen.profit?.score ?? 0, 0)}, first profitable month ${chosen.profit?.breakEvenMonth ?? "none in year one"}); base rate ${formatPercent(chosen.baseRate, 1)} five-year survival in its sector (${sourceFor(BENCHMARKS[structure].survival5y.source).publisher}).`,
     `Other structures: ${facts.runnersUp.map((entry) => `${STRUCTURE_LABELS[entry.structure]} ${entry.whyNot}`).join(" ")}`,
     `Seed profile: customers ${profile.customer}, need ${profile.need}, ability to pay ${profile.ability}, ${profile.twoSided ? "two-sided" : "one-sided"}, ${profile.digital ? "digital" : "physical"} delivery; price $${profile.priceUsd}, cost to win a customer $${profile.acquisitionUsd}, fixed costs $${profile.monthlyFixedUsd} a month, target ${profile.newCustomersPerMonth} new customers a month.`,
     `Unit economics: keeps $${chosen.economics.revenueUsd} per ${facts.economics.pricePer.replace("per ", "")}, gross margin ${formatPercent(chosen.economics.grossMargin)}, lifetime value $${chosen.economics.lifetimeValueUsd}, lifetime value to cost ${chosen.economics.ltvToCac ?? "n/a"}x, payback ${chosen.economics.paybackMonths ?? "never"} months.`,

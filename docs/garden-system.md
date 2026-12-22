@@ -55,8 +55,14 @@ doesn't work, grow what does, and maybe sell it.
      need it, ability to pay, price, cost to win a customer, fixed costs, new
      customers a month) are starting guesses Andrew can change. Each structure
      gets an estimated chance of success with every driver and source shown.
-     The data's pick is the most likely structure that keeps the affordability
-     rule (about $15 a month for people with little money, $60 for some).
+     Each structure also gets a profit score from the same 12-month
+     projection the financial book uses (60% how soon a month turns a profit,
+     40% where year one ends against everything it cost), and the ranking uses
+     survival and profit together (the square root of the two multiplied, so
+     both have to be good). The data's pick is the best-ranked structure that
+     keeps the affordability rule (about $15 a month for people with little
+     money, $60 for some). Andrew, Dec 22, 2026: "why can't the garden do
+     both? Look at survivability and profitability."
    - **Write the full plans (one capped model call).** For the chosen
      structure: a marketing plan and strategy, a sales plan and strategy, a
      delivery, satisfaction and retention loop, and a financial book. The model
