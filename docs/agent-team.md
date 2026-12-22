@@ -27,6 +27,20 @@ of Claude Code agents, each with one job, led by the main Claude session.
 | QA tester | `.claude/agents/qa-tester.md` | Tests for every criterion plus signed-out and bad-input cases; runs `npm run check` | edits tests only |
 | Code reviewer | `.claude/agents/code-reviewer.md` | Diff vs ticket, correctness, ArandMedia security rules | read only |
 
+### Business team (after a product ships)
+
+| Role | File | Job | Tools |
+| --- | --- | --- | --- |
+| Marketing | `.claude/agents/marketing-strategist.md` | Channels, message, draft posts and partner notes inside the kit's budget | read only, web search |
+| Sales | `.claude/agents/sales-lead.md` | Offer, funnel, automated follow-up messages (drafts) | read only |
+| Fulfillment | `.claude/agents/fulfillment-ops.md` | Delivery steps, cost per unit, partner setup (e.g. Printful) as Andrew's steps | read only |
+| Customer success | `.claude/agents/customer-success.md` | Onboarding, check-ins, support replies, retention, feedback to the Exaptation Engine | read only |
+| Finance | `.claude/agents/finance-controller.md` | Reconciles everyone's numbers, guardrails, Omnis checks, money steps waiting | read only |
+| Pipeline auditor | `.claude/agents/pipeline-auditor.md` | Quality check for the whole chain, exaptation to profit | read only |
+
+Run a shipped product through them with `/launch`, and the whole-chain check
+with `/audit`. How the pieces fit: `docs/pipeline.md`.
+
 The tool lists in each file's front matter are the real limits: the PM,
 architect and reviewer have no edit tools at all. QA's "tests only" rule and
 the developers' "no tests" rule are in their instructions, and the reviewer
@@ -68,8 +82,9 @@ GitHub Actions. The only paid piece is the optional Claude review workflow.
 
 ## Copying the team into another ArandMedia repo
 
-1. Copy `.claude/agents/`, `.claude/commands/team.md`, `.github/` and this
-   file.
+1. Copy `.claude/agents/`, `.claude/commands/`, `.github/` and this file.
+   The business team and auditor also need `lib/approval-gate.ts`,
+   `lib/business-team.ts` and `lib/pipeline-audit.ts`.
 2. Copy `CLAUDE.md` and change the first paragraph (stack, check command) to
    match the repo.
 3. In the architect, developer and QA files, change the stack lines and the

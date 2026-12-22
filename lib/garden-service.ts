@@ -8,11 +8,11 @@ import { changeHandoff, readLearning, writeLearning } from "./exaptation-service
 import {
   BRANDS, BRAND_LABELS, BRAND_NOTES, COMPARATORS, DELIVERABLES, DELIVERABLE_LABELS, FUNCTIONS, FUNCTION_LABELS, GARDEN_LIMITS, STRUCTURES, STRUCTURE_LABELS,
   buildPlan, event, outcomeFor, parseMetrics, readGarden, recordResult, sieve, sieveConfig, suggestDecision, text, upsertMetrics,
-  type GardenDoc, type Plant, type PlanFacts, type Structure, type Verdict,
+  type GardenDoc, type Plant, type Structure, type Verdict,
 } from "./garden-core";
 import { BENCHMARKS, sourceFor } from "./garden-benchmarks";
 import {
-  AFFORDABLE_CEILING, analyzeStructures, defaultProfile, formatPercent, kpisFor, parseProfile, projectFinances,
+  analyzeStructures, defaultProfile, formatPercent, kpisFor, parseProfile, planFactsFor,
   type StructureAnalysis,
 } from "./garden-structure";
 
@@ -128,33 +128,10 @@ export function dataPick(analysis: StructureAnalysis, tried: Structure[] = []) {
     ?? analysis.scores[0]).structure;
 }
 
-function factsFor(analysis: StructureAnalysis, structure: Structure, pick = analysis.recommended): PlanFacts {
-  const profile = analysis.profile;
-  const chosen = analysis.scores.find((score) => score.structure === structure)!;
-  const bench = BENCHMARKS[structure];
-  return {
-    structure,
-    chosenBy: structure === pick ? "data" : "owner",
-    probability: chosen.probability,
-    runnersUp: analysis.scores
-      .filter((score) => score.structure !== structure)
-      .slice(0, 3)
-      .map((score) => ({ structure: score.structure, whyNot: `${formatPercent(score.probability, 0)} estimated chance of success against ${formatPercent(chosen.probability, 0)}${score.breaksAffordability ? "; breaks the affordability rule" : ""}.` })),
-    economics: {
-      priceUsd: profile.priceUsd,
-      pricePer: chosen.economics.monthlyChurn !== null ? "per month" : "per sale",
-      unitCostUsd: Math.round(chosen.economics.revenueUsd * (1 - bench.grossMargin.value) * 100) / 100,
-      monthlyFixedUsd: profile.monthlyFixedUsd,
-      affordabilityNote: Number.isFinite(AFFORDABLE_CEILING[profile.ability]) ? `Kept at or under $${AFFORDABLE_CEILING[profile.ability]} a month for people with ${profile.ability} ability to pay.` : "",
-    },
-    projection: projectFinances(structure, profile),
-  };
-}
-
 export function dataBrief(analysis: StructureAnalysis, structure: Structure, pick = analysis.recommended) {
   const chosen = analysis.scores.find((score) => score.structure === structure)!;
   const profile = analysis.profile;
-  const facts = factsFor(analysis, structure, pick);
+  const facts = planFactsFor(analysis, structure, pick);
   const lines = [
     `Structure chosen from benchmark data: ${STRUCTURE_LABELS[structure]} (${facts.chosenBy === "data" ? "the data's top pick" : "Andrew's pick over the data's top pick"}), estimated ${formatPercent(chosen.probability, 0)} chance of success; base rate ${formatPercent(chosen.baseRate, 1)} five-year survival in its sector (${sourceFor(BENCHMARKS[structure].survival5y.source).publisher}).`,
     `Other structures: ${facts.runnersUp.map((entry) => `${STRUCTURE_LABELS[entry.structure]} ${entry.whyNot}`).join(" ")}`,
@@ -285,7 +262,7 @@ export async function makePlan(id: string, deps: GardenDeps, choice?: { structur
   const analysis = plant.analysis ?? analyzeStructures(plant.match, profile, now);
   const pick = dataPick(analysis, plant.triedEnvironments.map((entry) => entry.structure));
   const structure = (STRUCTURES as readonly string[]).includes(choice?.structure ?? "") ? choice!.structure as Structure : pick;
-  const facts = factsFor(analysis, structure, pick);
+  const facts = planFactsFor(analysis, structure, pick);
 
   const budget = await budgetStatus(deps.store, deps.env, now);
   if (!budget.allowed) throw new GardenError(`This month's engine budget of $${budget.monthlyCapUsd} is used up. It resets next month, or the cap can be raised in Vercel.`, 402);

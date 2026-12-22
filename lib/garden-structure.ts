@@ -1,6 +1,6 @@
 import type { ExaptationMatch } from "./exaptation-engine";
 import { BENCHMARKS, DIGITAL_TAKE_RATE, TARGETS, sourceFor, type Source, type SourceId } from "./garden-benchmarks";
-import { FUNCTIONS, STRUCTURES, STRUCTURE_LABELS, type BusinessFunction, type Structure } from "./garden-core";
+import { FUNCTIONS, STRUCTURES, STRUCTURE_LABELS, type BusinessFunction, type PlanFacts, type Structure } from "./garden-core";
 
 // The data side of the Garden. For each seed, every business structure is run
 // through the five parts of a business against public benchmark data, and
@@ -347,6 +347,31 @@ export function projectFinances(structure: Structure, profile: SeedProfile, mont
     breakEvenMonth,
     customersToBreakEven: perCustomerGross > 0 ? Math.ceil(profile.monthlyFixedUsd / perCustomerGross) : null,
     lowestCashUsd: round2(lowest),
+  };
+}
+
+// What the data side decided, handed to the plan so the model can never change
+// the structure or the numbers. Used by the Garden and the pipeline dry run.
+export function planFactsFor(analysis: StructureAnalysis, structure: Structure, pick = analysis.recommended): PlanFacts {
+  const profile = analysis.profile;
+  const chosen = analysis.scores.find((score) => score.structure === structure)!;
+  const bench = BENCHMARKS[structure];
+  return {
+    structure,
+    chosenBy: structure === pick ? "data" : "owner",
+    probability: chosen.probability,
+    runnersUp: analysis.scores
+      .filter((score) => score.structure !== structure)
+      .slice(0, 3)
+      .map((score) => ({ structure: score.structure, whyNot: `${pct(score.probability, 0)} estimated chance of success against ${pct(chosen.probability, 0)}${score.breaksAffordability ? "; breaks the affordability rule" : ""}.` })),
+    economics: {
+      priceUsd: profile.priceUsd,
+      pricePer: chosen.economics.monthlyChurn !== null ? "per month" : "per sale",
+      unitCostUsd: Math.round(chosen.economics.revenueUsd * (1 - bench.grossMargin.value) * 100) / 100,
+      monthlyFixedUsd: profile.monthlyFixedUsd,
+      affordabilityNote: Number.isFinite(AFFORDABLE_CEILING[profile.ability]) ? `Kept at or under $${AFFORDABLE_CEILING[profile.ability]} a month for people with ${profile.ability} ability to pay.` : "",
+    },
+    projection: projectFinances(structure, profile),
   };
 }
 
