@@ -1,0 +1,45 @@
+name: Agent team ticket
+description: Work for the LaunchPAD agent team. The lead Claude turns this into a tested draft pull request.
+title: "[Ticket] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write it the way you'd say it. The product manager agent turns this into acceptance criteria, so plain words are fine.
+        Don't put passwords, keys or anyone's private details in a ticket.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What should change?
+      description: What you want, and what's wrong today if it's a bug.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Who does it help?
+      description: Who uses this and why it matters.
+  - type: textarea
+    id: done
+    attributes:
+      label: How will we know it's done?
+      description: Optional. Anything you'd check yourself.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Not sure
+        - Back end (API, data)
+        - Front end (screens)
+        - Both
+    validations:
+      required: true
+  - type: dropdown
+    id: urgency
+    attributes:
+      label: How soon?
+      options:
+        - Whenever
+        - This week
+        - Today

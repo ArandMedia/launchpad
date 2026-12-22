@@ -9,6 +9,20 @@ Both sides share one Postgres database, so an internal update marked
 "client-visible" appears on the portal and triggers an email — no syncing
 between separate apps.
 
+## Working with the agent team
+
+LaunchPAD changes go through a team of Claude Code agents: a product
+manager, an architect, back end and front end developers, a QA tester and a
+code reviewer, led by the main Claude session. Andrew talks only to the
+lead, which hands work out, passes results along, settles disagreements and
+comes back with one report and a draft pull request.
+
+To start a ticket, open an issue with the "Agent team ticket" template and
+run `/team <issue number>` in Claude Code, or just ask Claude in Claude Duet.
+Nothing merges or deploys without Andrew's yes. Details:
+[docs/agent-team.md](docs/agent-team.md). The rules the lead follows are in
+[CLAUDE.md](CLAUDE.md).
+
 ## Setup
 
 1. Install dependencies:
