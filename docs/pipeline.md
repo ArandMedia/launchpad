@@ -37,7 +37,7 @@ through the lead, and each one names what it carries.
 | From | To | Hands over | Checked by the auditor |
 | --- | --- | --- | --- |
 | Exaptation | Garden | The find, evidence, demand signal, scores, cheap test | Evidence exists and was seen in a live search, demand written down, scores in range, test has go and stop lines |
-| Garden | Dev team | Structure, price, profile, 12-month projection, targets, the four plans, tests | Sieve passed (or override on record), structure was scored, labelled honestly, price and projection recompute, all four plans written, tests say grow and aren't simulated, the data's pick can pay for itself |
+| Garden | Dev team | Structure, price, profile, 12-month projection, targets, the four plans, tests | Sieve passed (or override on record), structures ranked on survival and profit together and recompute, structure labelled honestly, price and projection recompute, all four plans written, tests say grow and aren't simulated, the data's pick can pay for itself |
 | Dev team | Business team | Release: name, price, per month or sale, delivery, free tier, PR, QA, review, CI | Real build, for this seed, QA PASS, review APPROVE, CI green, price and delivery match the plan |
 | Marketing | Sales | Sign-ups needed, message, budget | Budget = customers a month x cost to win one; sign-ups x benchmark conversion reach the target |
 | Sales | Fulfillment | Price, paying customers a month | Same target as marketing; funnel ends at it; real price; every follow-up is a gated draft |

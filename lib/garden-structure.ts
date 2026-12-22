@@ -98,9 +98,24 @@ export type UnitEconomics = {
   ltvToCac: number | null;
   paybackMonths: number | null;
 };
+// How well a structure makes money from this seed's own numbers: how soon a
+// month turns a profit, and where the first year ends up against what it costs.
+export type ProfitScore = {
+  score: number;
+  breakEvenMonth: number | null;
+  yearOneUsd: number;
+  yearOneCostsUsd: number;
+  drivers: Driver[];
+};
+
 export type StructureScore = {
   structure: Structure;
+  // Estimated chance it survives (five-year survival in its sector, moved by the five parts).
   probability: number;
+  // Survival and profit together; the ranking uses this. Optional only so
+  // analyses saved before Dec 22, 2026 still read; every new score has both.
+  profit?: ProfitScore;
+  combined?: number;
   baseRate: number;
   functions: Record<BusinessFunction, FunctionScore>;
   economics: UnitEconomics;
@@ -255,11 +270,46 @@ export function scoreStructure(structure: Structure, match: ExaptationMatch, pro
   const blended = 0.7 * (values.reduce((sum, value) => sum + value, 0) / values.length) + 0.3 * Math.min(...values);
   const baseRate = bench.survival5y.value;
   const probability = clamp(sigmoid(logit(baseRate) + 3 * (blended - 0.6)), 0.02, 0.95);
-  return { structure, probability: Math.round(probability * 1000) / 1000, baseRate, functions, economics: econ, breaksAffordability, notes };
+  const survival = Math.round(probability * 1000) / 1000;
+  const profit = profitFor(structure, profile);
+  if (profit.breakEvenMonth === null) notes.push("No profitable month in the first year at these numbers.");
+  return { structure, probability: survival, profit, combined: combineScores(survival, profit.score), baseRate, functions, economics: econ, breaksAffordability, notes };
 }
 
+// ---- Profit, and survival and profit together ---------------------------------
+
+// The profit side, from the same 12-month projection the financial book uses:
+// 60% how soon a month turns a profit (month 1 scores 1, month 12 scores 1/12,
+// never scores 0) and 40% where year one ends against everything it cost
+// (break even = 0.5, earning back twice the costs = 1, losing all of them = 0).
+export function profitFor(structure: Structure, profile: SeedProfile): ProfitScore {
+  const projection = projectFinances(structure, profile);
+  const bench = BENCHMARKS[structure];
+  const costs = projection.months.reduce((sum, row) => sum + (row.revenueUsd - row.grossProfitUsd) + row.acquisitionUsd + row.fixedUsd, 0);
+  const yearOne = projection.months.at(-1)?.cumulativeUsd ?? 0;
+  const soon = projection.breakEvenMonth === null ? 0 : (13 - projection.breakEvenMonth) / 12;
+  const year = clamp(0.5 + yearOne / (2 * Math.max(costs, 1)), 0, 1);
+  const drivers: Driver[] = [
+    { text: projection.breakEvenMonth === null ? "No month turns a profit in the first year" : `First profitable month: ${projection.breakEvenMonth} of 12` },
+    { text: `Year one ends ${yearOne >= 0 ? "up" : "down"} ${usd(Math.abs(yearOne))} on ${usd(costs)} of costs, from your numbers` , assumption: true },
+    { text: `Kept per sale after delivery: ${bench.grossMargin.label}`, source: bench.grossMargin.source },
+  ];
+  if (bench.monthlyChurn) drivers.push({ text: `Customers kept month to month: ${bench.monthlyChurn.label}`, source: bench.monthlyChurn.source });
+  if (structure === "nonprofit") drivers.push({ text: "Counts sales only; grants and donations aren't modelled" });
+  return { score: Math.round((0.6 * soon + 0.4 * year) * 1000) / 1000, breakEvenMonth: projection.breakEvenMonth, yearOneUsd: round2(yearOne), yearOneCostsUsd: round2(costs), drivers };
+}
+
+// Survival and profit together, as a geometric mean: both have to be good for
+// the combined score to be good, and a structure that never makes money can't
+// rank on survival alone.
+export function combineScores(survival: number, profit: number) {
+  return Math.round(Math.sqrt(Math.max(0, survival) * Math.max(0, profit)) * 1000) / 1000;
+}
+
+export const combinedOf = (score: StructureScore) => score.combined ?? score.probability;
+
 export function analyzeStructures(match: ExaptationMatch, profile: SeedProfile, now: Date): StructureAnalysis {
-  const scores = STRUCTURES.map((structure) => scoreStructure(structure, match, profile)).sort((left, right) => right.probability - left.probability);
+  const scores = STRUCTURES.map((structure) => scoreStructure(structure, match, profile)).sort((left, right) => combinedOf(right) - combinedOf(left) || right.probability - left.probability);
   const recommended = (scores.find((score) => !score.breaksAffordability) ?? scores[0]).structure;
   const used = new Set<SourceId>();
   for (const structure of STRUCTURES) {
@@ -363,7 +413,7 @@ export function planFactsFor(analysis: StructureAnalysis, structure: Structure, 
     runnersUp: analysis.scores
       .filter((score) => score.structure !== structure)
       .slice(0, 3)
-      .map((score) => ({ structure: score.structure, whyNot: `${pct(score.probability, 0)} estimated chance of success against ${pct(chosen.probability, 0)}${score.breaksAffordability ? "; breaks the affordability rule" : ""}.` })),
+      .map((score) => ({ structure: score.structure, whyNot: `${pct(combinedOf(score), 0)} on survival and profit together against ${pct(combinedOf(chosen), 0)} (survival ${pct(score.probability, 0)}, profit ${pct(score.profit?.score ?? 0, 0)})${score.breaksAffordability ? "; breaks the affordability rule" : ""}.` })),
     economics: {
       priceUsd: profile.priceUsd,
       pricePer: chosen.economics.monthlyChurn !== null ? "per month" : "per sale",

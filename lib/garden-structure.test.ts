@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildMatches, type ExaptationMatch } from "./exaptation-engine";
 import { BENCHMARKS, SOURCES } from "./garden-benchmarks";
 import { STRUCTURES, kpiStatus, type WeeklyMetrics } from "./garden-core";
-import { analyzeStructures, defaultProfile, economicsFor, kpisFor, parseProfile, projectFinances, scoreStructure, type SeedProfile } from "./garden-structure";
+import { analyzeStructures, combineScores, defaultProfile, economicsFor, kpisFor, parseProfile, profitFor, projectFinances, scoreStructure, type SeedProfile } from "./garden-structure";
 
 const now = new Date("2026-12-21T12:00:00Z");
 const match: ExaptationMatch = buildMatches({ matches: [{
@@ -29,19 +29,20 @@ describe("benchmarks", () => {
 });
 
 describe("structure scoring", () => {
-  it("ranks every structure, best first, from the sector's survival rate", () => {
+  it("ranks every structure, best first, on survival and profit together", () => {
     const analysis = analyzeStructures(match, profile(), now);
     expect(analysis.scores).toHaveLength(STRUCTURES.length);
-    for (let index = 1; index < analysis.scores.length; index += 1) expect(analysis.scores[index - 1].probability >= analysis.scores[index].probability).toBe(true);
+    for (let index = 1; index < analysis.scores.length; index += 1) expect(analysis.scores[index - 1].combined! >= analysis.scores[index].combined!).toBe(true);
     expect(analysis.sources.length).toBeGreaterThan(5);
     const subscription = analysis.scores.find((score) => score.structure === "subscription")!;
     expect(subscription.baseRate).toBe(0.456);
   });
 
-  it("favors a subscription for an ongoing need and a product for a one-time need", () => {
+  it("gives a subscription a better survival chance for an ongoing need, and a product for a one-time need", () => {
     const ongoing = analyzeStructures(match, profile({ need: "ongoing", ability: "medium", priceUsd: 29, customer: "small_business", acquisitionUsd: 100 }), now);
     const once = analyzeStructures(match, profile({ need: "one_time", ability: "medium", priceUsd: 29, customer: "small_business", acquisitionUsd: 100 }), now);
-    const rank = (analysis: typeof ongoing, structure: string) => analysis.scores.findIndex((score) => score.structure === structure);
+    // The survival side carries the need fit; the combined ranking also weighs profit.
+    const rank = (analysis: typeof ongoing, structure: string) => [...analysis.scores].sort((left, right) => right.probability - left.probability).findIndex((score) => score.structure === structure);
     expect(rank(ongoing, "subscription")).toBeLessThan(rank(once, "subscription"));
     expect(rank(once, "product")).toBeLessThan(rank(ongoing, "product"));
   });
@@ -108,5 +109,38 @@ describe("the financial book and the plan's targets", () => {
     expect(status.churn.actual).toBeCloseTo(4 / 50 / (4 / (52 / 12)), 3);
     expect(status.net.actual).toBeCloseTo((500 - 100 - 200) * 52 / 12, 0);
     expect(kpiStatus(kpis, [])[0].status).toBe("no_data");
+  });
+});
+
+describe("survival and profit together", () => {
+  it("gives every structure a profit score from the same projection as the financial book", () => {
+    const analysis = analyzeStructures(match, profile({ need: "ongoing", priceUsd: 5, acquisitionUsd: 12, newCustomersPerMonth: 30 }), now);
+    for (const score of analysis.scores) {
+      const projection = projectFinances(score.structure, analysis.profile);
+      expect(score.profit!.breakEvenMonth).toBe(projection.breakEvenMonth);
+      expect(score.profit!.yearOneUsd).toBeCloseTo(projection.months.at(-1)!.cumulativeUsd, 1);
+      expect(score.profit!.score >= 0 && score.profit!.score <= 1).toBe(true);
+      expect(score.combined).toBeCloseTo(Math.sqrt(score.probability * score.profit!.score), 2);
+      expect(score.profit!.drivers.some((driver) => driver.source)).toBe(true);
+    }
+  });
+
+  it("won't pick a structure that never makes money just because it survives", () => {
+    const analysis = analyzeStructures(match, profile({ need: "ongoing", ability: "low", priceUsd: 5, acquisitionUsd: 12, newCustomersPerMonth: 30 }), now);
+    const nonprofit = analysis.scores.find((score) => score.structure === "nonprofit")!;
+    const best = analysis.scores.find((score) => score.structure === analysis.recommended)!;
+    expect(nonprofit.profit!.breakEvenMonth).toBeNull();
+    expect(nonprofit.combined!).toBeLessThan(best.combined!);
+    expect(nonprofit.probability).toBeGreaterThan(best.probability);
+    expect(best.profit!.breakEvenMonth).not.toBeNull();
+    expect(analysis.recommended).not.toBe("nonprofit");
+  });
+
+  it("rewards profit that comes sooner", () => {
+    const slow = profitFor("subscription", profile({ need: "ongoing", priceUsd: 5, acquisitionUsd: 12, newCustomersPerMonth: 30 }));
+    const fast = profitFor("subscription", profile({ need: "ongoing", priceUsd: 12, acquisitionUsd: 12, newCustomersPerMonth: 30 }));
+    expect(fast.breakEvenMonth!).toBeLessThan(slow.breakEvenMonth!);
+    expect(fast.score).toBeGreaterThan(slow.score);
+    expect(combineScores(0.6, 0)).toBe(0);
   });
 });

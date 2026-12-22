@@ -175,7 +175,8 @@ describe("Garden service", () => {
     const scored = await analyzeSeed(seed.id, { need: "ongoing", ability: "medium", priceUsd: 20, customer: "small_business" }, deps);
     expect(fetcher).not.toHaveBeenCalled();
     expect(scored.profile).toMatchObject({ need: "ongoing", priceUsd: 20, customer: "small_business" });
-    expect(scored.analysis?.scores[0].probability).toBeGreaterThanOrEqual(scored.analysis!.scores[7].probability);
+    expect(scored.analysis?.scores[0].combined).toBeGreaterThanOrEqual(scored.analysis!.scores[7].combined!);
+    expect(scored.analysis?.scores.every((score) => score.profit && score.combined !== undefined)).toBe(true);
     const planted = await makePlan(seed.id, deps, { structure: "service" });
     expect(planted.plan).toMatchObject({ structure: "service" });
     expect(planted.plan?.chosenBy).toBe(scored.analysis!.recommended === "service" ? "data" : "owner");

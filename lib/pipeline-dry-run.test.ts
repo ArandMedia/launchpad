@@ -11,11 +11,11 @@ describe("pipeline dry run", () => {
     expect(result.final.kit.actions.every((action) => action.status === "draft")).toBe(true);
   });
 
-  it("replants the data's pick when the auditor finds it can't make a profit", () => {
+  it("plants the data's pick when it ranks on survival and profit together", () => {
     const result = runDryRun();
-    expect(result.first.structure).toBe("nonprofit");
-    expect(result.final.structure).toBe("subscription");
-    expect(result.final.plant.plan?.chosenBy).toBe("owner");
+    expect(result.first.structure).toBe("subscription");
+    expect(result.final).toBe(result.first);
+    expect(result.final.plant.plan?.chosenBy).toBe("data");
     expect(result.final.kit.finance.breakEvenMonth).not.toBeNull();
   });
 
