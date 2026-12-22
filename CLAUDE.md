@@ -21,7 +21,28 @@ never talk to Andrew; they report to you, and you report to him in one voice.
 | QA tester | `qa-tester` | tests only |
 | Code reviewer | `code-reviewer` | nothing |
 
+Business team (after a product ships) and the auditor:
+
+| Role | Agent | Can edit |
+| --- | --- | --- |
+| Marketing | `marketing-strategist` | nothing; drafts only |
+| Sales | `sales-lead` | nothing; drafts only |
+| Fulfillment and operations | `fulfillment-ops` | nothing |
+| Customer success | `customer-success` | nothing; drafts only |
+| Finance | `finance-controller` | nothing |
+| Pipeline auditor | `pipeline-auditor` | nothing |
+
 Subagents can't start other subagents, so all hand-offs go through you.
+
+## The whole pipeline
+
+```
+Exaptation (seed) -> Garden (sieve, structure, plans, tests) -> dev team (build)
+  -> business team (marketing -> sales -> fulfillment -> customer success -> finance)
+  -> pipeline auditor -> drafts wait for Andrew's yes
+```
+
+Details, checks and what each stage hands the next: `docs/pipeline.md`.
 
 ## The flow for every ticket
 
@@ -49,6 +70,35 @@ the ones before it:
 8. **Report (you):** one short message to Andrew: what changed, what the
    reviewer and QA said, and what's left for him.
 
+## The business flow (after a product ships)
+
+Start it only when the Garden says grow for the seed and the dev team's pull
+request has QA PASS and review APPROVE. Run it with `/launch`.
+
+1. **Kit (you):** build the launch kit with `buildLaunchKit`
+   (`lib/business-team.ts`) from the Garden plant and the release. The kit
+   fixes every number (budget, funnel, unit cost, churn target, the 12-month
+   book) from the plan and public benchmarks, and drafts every outbound step.
+2. **Marketing, sales, fulfillment, customer success, finance:** call them in
+   that order. Pass each the kit and the full output of the ones before it;
+   each ends with a hand-off for the next. They write the words around the
+   kit's numbers and never change the numbers.
+3. **Pipeline auditor:** run `auditPipeline` (`lib/pipeline-audit.ts`) and
+   call `pipeline-auditor` with the result and every role's report. On a
+   block, send it to whoever owns it (Garden profile, dev team, or a business
+   role), then audit again. Stop after three rounds and report what's stuck.
+4. **Report (you):** does it make money (first profitable month, cash
+   needed), what the auditor found, and every draft waiting for Andrew's yes.
+
+## The approval gate
+
+Every post, email, text, outreach message, listing, price change, ad spend,
+purchase, payment and refund is an `OutboundAction` (`lib/approval-gate.ts`)
+that starts as a draft. Only Andrew approves one, in his own words, and the
+approval is tied to the exact content and amount he saw. No code in this repo
+sends, posts, buys or pays; anything that ever does must call `gateCheck`
+first and stop if it fails.
+
 ## Settling disagreements
 
 When two agents disagree (for example the reviewer wants a different design
@@ -61,7 +111,8 @@ Andrew if it changes what he gets or costs money.
 
 Merging to `main` (which deploys to production), adding or changing secrets
 in Vercel or GitHub, anything that spends money, and anything that messages
-a customer. The team stops at a draft PR and you ask him.
+a customer, partner or the public. The dev team stops at a draft PR and the
+business team stops at drafts behind the approval gate, and you ask him.
 
 ## Rules for everyone
 
@@ -75,4 +126,5 @@ a customer. The team stops at a draft PR and you ask him.
   keep things affordable; constraints should solve problems, not cause them.
 
 More detail, and how to copy this team into another ArandMedia repo:
-`docs/agent-team.md`.
+`docs/agent-team.md`. The whole pipeline and its quality check:
+`docs/pipeline.md`.
