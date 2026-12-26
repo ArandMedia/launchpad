@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CONTENT_AGENTS, DEPARTMENTS, DEPARTMENT_INFO, OpsError, brandRuleProblems, buildScorecard, decideItem, editItem, isWeek, isoWeekOf, itemHash, markReady, moveItem,
+  CONTENT_AGENTS, DEPARTMENTS, LADDER_INFO, LADDER_RUNGS, DEPARTMENT_INFO, OpsError, brandRuleProblems, buildScorecard, decideItem, editItem, isWeek, isoWeekOf, itemHash, markReady, moveItem,
   planWeek, postingCheck, postingPack, weeklyMix, type ContentItem, type PostMetrics,
 } from "./ops-core";
 
@@ -86,6 +86,13 @@ describe("content stages and Andrew's yes", () => {
   });
 });
 
+describe("superfan ladder", () => {
+  it("has four rungs, each with its move", () => {
+    expect(LADDER_RUNGS).toEqual(["stranger", "recogniser", "familiar", "superfan"]);
+    for (const rung of LADDER_RUNGS) expect(LADDER_INFO[rung].move).toBeTruthy();
+  });
+});
+
 describe("weeks", () => {
   it("names ISO weeks", () => {
     expect(isoWeekOf(new Date("2027-01-06T12:00:00Z"))).toBe("2027-W01");
@@ -108,6 +115,14 @@ describe("analytics loop", () => {
     expect(card.engagementRate).toBe(0.05);
     expect(card.followersGained).toBe(2);
     expect(card.leads).toBe(2);
+    expect(card.commentsPerPost).toBe(0);
+  });
+
+  it("tracks longevity: comments per post and saves plus shares per 1,000 views", () => {
+    const rows = [{ ...post("short_video", 1000), comments: 10, saves: 4, shares: 1 }, { ...post("short_video", 1000), comments: 2, saves: 0, shares: 0 }];
+    const card = buildScorecard("2027-W02", rows);
+    expect(card.commentsPerPost).toBe(6);
+    expect(card.savesSharesPer1k).toBe(2.5);
   });
 
   it("won't pick a winner on too few posts", () => {
@@ -140,6 +155,7 @@ describe("orchestrator", () => {
     expect(orders.every((order) => order.fromDept === "orchestrator")).toBe(true);
     expect(orders[1].payload.mix).toEqual({ short_video: 3, carousel: 1, long_video: 1, email: 1 });
     expect(orders[4].payload.onlyApproved).toBe(true);
+    expect(orders[1].payload.ladder).toEqual({ signatureEpisodes: 1, stancePosts: 1, replyVideos: 1 });
   });
 
   it("refuses a bad week", () => {

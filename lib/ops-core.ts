@@ -67,6 +67,19 @@ export const CONTENT_AGENTS: Record<"research" | "creative" | "distribution" | "
   ],
 };
 
+// GrizzlyDrew's content strategy: the superfan ladder (Andrew sent it Dec 26
+// 2026). Every item says which rung it works on, and each week covers all four.
+export const LADDER_RUNGS = ["stranger", "recogniser", "familiar", "superfan"] as const;
+export type LadderRung = (typeof LADDER_RUNGS)[number];
+export const LADDER_INFO: Record<LadderRung, { label: string; move: string }> = {
+  stranger: { label: "Stranger", move: "Call their name: the first two seconds name the viewer and their problem." },
+  recogniser: { label: "Recogniser", move: "Signature series: same set, same opener, same sign-off, every week." },
+  familiar: { label: "Familiar", move: "Show who Andrew is: opinions, stances and values, not just the content." },
+  superfan: { label: "Superfan", move: "Reply back: answer comments on camera and make more of what they ask for." },
+};
+// What the research department must cover each week, on top of the format mix.
+export const WEEKLY_LADDER = { signatureEpisodes: 1, stancePosts: 1, replyVideos: 1 } as const;
+
 export const FORMATS = ["short_video", "long_video", "carousel", "post", "email"] as const;
 export type Format = (typeof FORMATS)[number];
 export const FORMAT_LABELS: Record<Format, string> = {
@@ -285,6 +298,9 @@ export type Scorecard = {
   worst: Format | null;
   leads: number;
   salesUsd: number;
+  // Longevity over raw growth: people who talk back and keep it.
+  commentsPerPost: number;
+  savesSharesPer1k: number;
   notes: string[];
 };
 
@@ -325,6 +341,8 @@ export function buildScorecard(week: string, posts: PostMetrics[], extra: { lead
     best: sorted.length >= 2 ? sorted[0].format : null,
     worst: sorted.length >= 2 ? sorted[sorted.length - 1].format : null,
     leads: clean(extra.leads ?? 0),
+    commentsPerPost: rows.length ? Math.round((rows.reduce((sum, row) => sum + row.comments, 0) / rows.length) * 10) / 10 : 0,
+    savesSharesPer1k: views > 0 ? Math.round((rows.reduce((sum, row) => sum + row.saves + row.shares, 0) / views) * 10000) / 10 : 0,
     salesUsd: Math.max(0, Math.round((extra.salesUsd ?? 0) * 100) / 100),
     notes,
   };
@@ -358,7 +376,7 @@ export function planWeek(brand: Brand, week: string, scorecard: Scorecard | null
   const base = { brandId: brand.id, week };
   return [
     { ...base, step: 1, fromDept: "orchestrator", toDept: "analytics", kind: "scorecard", title: `Scorecard for the week before ${week}`, payload: { previous: scorecard?.week ?? null } },
-    { ...base, step: 2, fromDept: "orchestrator", toDept: "research", kind: "briefs", title: `${count} briefs for ${brand.name}`, payload: { mix, focus: focus.slice(0, 5), best: scorecard?.best ?? null, channels: brand.channels } },
+    { ...base, step: 2, fromDept: "orchestrator", toDept: "research", kind: "briefs", title: `${count} briefs for ${brand.name}`, payload: { mix, focus: focus.slice(0, 5), best: scorecard?.best ?? null, channels: brand.channels, ladder: WEEKLY_LADDER } },
     { ...base, step: 3, fromDept: "orchestrator", toDept: "creative", kind: "assets", title: "Shot lists, graphics and edits for each brief", payload: {} },
     { ...base, step: 4, fromDept: "orchestrator", toDept: "quality", kind: "approval_bundle", title: "Bundle the week for Andrew's yes", payload: { checks: ["brand rules", "every claim has a source", "platforms set"] } },
     { ...base, step: 5, fromDept: "orchestrator", toDept: "distribution", kind: "schedule", title: "Schedule what Andrew approved", payload: { onlyApproved: true } },

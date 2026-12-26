@@ -161,6 +161,7 @@ export default function DepartmentsWorkspace() {
       <h3 id="dept-score" className="text-lg font-semibold">Scorecard</h3>
       {status.scorecard ? <div className="mt-2 space-y-2 text-sm">
         <p>Week {status.scorecard.week}: {status.scorecard.posts} posts, {num(status.scorecard.views)} views, {pct(status.scorecard.engagementRate)} engagement, {num(status.scorecard.followersGained)} new followers.</p>
+        <p>Longevity: {status.scorecard.commentsPerPost ?? 0} comments per post, {status.scorecard.savesSharesPer1k ?? 0} saves and shares per 1,000 views.</p>
         {status.scorecard.best && <p>Working best: {FORMAT_LABELS[status.scorecard.best]}. Weakest: {status.scorecard.worst ? FORMAT_LABELS[status.scorecard.worst] : "none yet"}. Next week's mix shifts one slot toward the best.</p>}
         {status.scorecard.notes.map((note) => <p key={note} className="text-slate-400">{note}</p>)}
       </div> : <p className="mt-1 text-sm text-slate-300">No scorecard yet. Record each post's numbers below, then build the scorecard for that week.</p>}

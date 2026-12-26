@@ -27,6 +27,33 @@ week follows.
 - Logo: the Pixel Grizzly in the Blaze colors (dark brown bear, orange face).
 - Thumbnails: 6 words or fewer, one face or one object, high contrast.
 
+## Content strategy: the superfan ladder
+
+From a video Andrew sent on Dec 26, 2026 (worked from its on-screen points).
+The goal is longevity, people who come back and talk back, not raw views. Every
+item names the rung it works on, and every week covers all four.
+
+| Rung | The move | GrizzlyDrew does |
+| --- | --- | --- |
+| Stranger | Call their name | The first two seconds name the viewer and their problem ("If you've ever wanted to start something but froze on the idea..."). Never open on Andrew's name or a logo. |
+| Recogniser | Signature series | **The Grizzly Spin**, every Monday, same set (desk, iPad slot machine, Pixel Grizzly on the wall), same opener ("Let's spin it.") and same sign-off ("Learn it. Live it. Earn it."). |
+| Familiar | A follow is a promise; show the person | One stance post a week: what Andrew believes and why (build for the people struggling the most, nobody should go without clean water, food or shelter, cut what doesn't work). The bio says what a follow gets you. |
+| Superfan | Reply back, "more of this" | Reply to comments within a day, one reply video a week answering the best comment on camera, and build the next week around what people ask for. |
+
+Each week therefore carries at least: one Grizzly Spin episode, one stance post
+and one reply video (`WEEKLY_LADDER` in `lib/ops-core.ts`).
+
+### Profile and bio (same on every platform)
+- Name: GrizzlyDrew. Same handle everywhere where it's free.
+- Bio: "I build real businesses on camera. New Grizzly Spin every Monday. Learn it. Live it. Earn it."
+- Profile picture: the Pixel Grizzly (Blaze).
+- Pinned: the latest Grizzly Spin, the stance post that says what we stand for, and the current challenge.
+- Link: the GrizzlyDrew site.
+
+### What we measure
+Comments per post and saves plus shares per 1,000 views come first (the
+scorecard's longevity line), then followers and views.
+
 ## Channels (phase 1)
 - TikTok, Instagram (Reels and carousels), YouTube Shorts, plus one long YouTube
   video and one email a week.

@@ -36,6 +36,10 @@ hand-off is a row in `work_orders`, opened by the orchestrator:
 5. distribution: schedules only what Andrew approved
 6. search: turns the best post into a page or long video
 
+Each brand's content strategy lives in its brand file. GrizzlyDrew follows the
+superfan ladder (hook that names the viewer, a signature series, stance posts,
+a reply loop), and every research work order carries `WEEKLY_LADDER`.
+
 Run a week in Claude Code with `/week grizzlydrew 2027-W02`.
 
 ## Andrew's yes
