@@ -17,6 +17,7 @@ const groups = [
     ["Work", "/lifeos/work"],
     ["Exaptation", "/lifeos/exaptation"],
     ["Garden", "/lifeos/garden"],
+    ["Departments", "/lifeos/departments"],
   ] },
   { label: "Review", links: [
     ["Weekly review", "/lifeos/weekly-review"],
