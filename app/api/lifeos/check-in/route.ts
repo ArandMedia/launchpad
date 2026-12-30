@@ -146,7 +146,8 @@ export async function POST(req: NextRequest) {
         db.lifeOSHealthMeasurement.create({ data: { ownerId, metricId: id, observedAt: date, source: "MANUAL_AAR", ...encryptHealthPayload({ value, note }) } }),
       ]),
       ...(workout ? [db.lifeOSWorkout.create({ data: { ownerId, occurredAt: day === today ? new Date() : dayNoon(day), ...encryptWorkoutPayload(workout) } })] : []),
-      ...(tomorrow.length ? topThreeWrites(ownerId, shiftDay(day, 1), tomorrow) : []),
+      // An empty plan counts too: clearing every slot takes those items off tomorrow.
+      ...(Array.isArray(body.tomorrow) ? topThreeWrites(ownerId, shiftDay(day, 1), tomorrow) : []),
       db.lifeOSActivity.create({ data: { ownerId, domainKey: "SELF", entityType: "CHECK_IN", entityId: day, action: "RECORDED", summary: `Check-in saved for ${day}` } }),
     ]);
     return NextResponse.json({ ok: true, workoutLogged: Boolean(workout) });

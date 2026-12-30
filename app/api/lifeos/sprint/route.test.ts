@@ -31,6 +31,7 @@ vi.mock("@/lib/db", () => ({
     lifeOSReviewCycle: {
       findFirst: vi.fn(async ({ where }) => state.reviews.find((item) => item.periodStart.valueOf() === where.periodStart.valueOf()) ?? null),
       create: vi.fn(async ({ data }) => { const record = { id: `review-${state.reviews.length}`, ...data }; state.reviews.push(record); return record; }),
+      updateMany: vi.fn(async ({ where, data }) => { for (const item of state.reviews) if (item.periodStart.valueOf() === where.periodStart.valueOf()) Object.assign(item, data); }),
       update: vi.fn(async ({ where, data }) => Object.assign(state.reviews.find(({ id }) => id === where.id)!, data)),
     },
   },
@@ -99,5 +100,16 @@ describe("sprint route", () => {
     await post({ kind: "sprint-review", startDay: "2030-01-09", observation: "first" });
     await post({ kind: "sprint-review", startDay: "2030-01-09", observation: "second" });
     expect(state.reviews.map(({ observation }) => observation)).toEqual(["second"]);
+  });
+
+  it("moves the review with the sprint but never onto another sprint's review", async () => {
+    const days = () => state.reviews.map(({ observation, periodStart }) => [observation, periodStart.toISOString().slice(0, 10)]);
+    await post({ kind: "sprint", startDay: "2030-01-09", targets: [training] });
+    await post({ kind: "sprint-review", startDay: "2030-01-09", observation: "mine" });
+    await post({ kind: "sprint", startDay: "2030-01-14", editing: "2030-01-09", targets: [training] });
+    expect(days()).toEqual([["mine", "2030-01-14"]]);
+    state.reviews.push({ id: "other", observation: "other", periodStart: new Date("2030-01-07T12:00:00Z") });
+    await post({ kind: "sprint", startDay: "2030-01-07", editing: "2030-01-14", targets: [training] });
+    expect(days()).toEqual([["mine", "2030-01-14"], ["other", "2030-01-07"]]);
   });
 });

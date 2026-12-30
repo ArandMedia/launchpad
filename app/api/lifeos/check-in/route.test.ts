@@ -132,6 +132,13 @@ describe("check-in route", () => {
     expect(state.actions.find(({ id }) => id === "done")?.status).toBe("DONE");
   });
 
+  it("takes everything off tomorrow when every slot is cleared", async () => {
+    state.actions = [action("today", noon(today)), action("planned", noon("2030-01-10")), action("done", noon(today), { status: "DONE" })];
+    await post({ kind: "evening", day: today, actual: "x", next: "", tomorrow: [slot(""), slot(""), slot("")] });
+    expect(state.actions.map(({ title, dueAt }) => [title, dueAt?.toISOString().slice(0, 10) ?? null])).toEqual([["today", null], ["planned", null], ["done", today]]);
+    expect(state.review).toMatchObject({ intended: "Not done: today\nDone: done" });
+  });
+
   it("logs one workout a day and keeps the first record of the plan when saved twice", async () => {
     state.actions = [action("a", noon(today))];
     const body = { kind: "evening", day: today, trained: true, weight: 180, actual: "x", next: "" };
