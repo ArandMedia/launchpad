@@ -59,7 +59,7 @@ export async function loadWeeklyNumbers(ownerId: string) {
     distinct: ["metricId"], orderBy: { observedAt: "desc" },
     select: { value: true, observedAt: true, metric: { select: { metricKey: true } } },
   });
-  return Object.fromEntries(records.map(({ value, observedAt, metric }) => [metric.metricKey, { value, day: observedAt.toISOString().slice(0, 10) }])) as Partial<Record<WeeklyNumberKey, { value: number; day: string }>>;
+  return Object.fromEntries(records.map(({ value, observedAt, metric }) => [metric.metricKey, { value, day: localDay(observedAt) }])) as Partial<Record<WeeklyNumberKey, { value: number; day: string }>>;
 }
 
 export async function loadSprint(ownerId: string, today = localDay(new Date())) {
@@ -97,7 +97,7 @@ export async function loadSprint(ownerId: string, today = localDay(new Date())) 
   ]);
   const trainingDays: Reading[] = [...new Set(workouts.map(({ occurredAt }) => localDay(occurredAt)))].sort().map((day) => ({ day, value: 1 }));
   const readingsFor = (key: string): Reading[] => key === TRAINING_DAYS ? trainingDays
-    : measurements.filter(({ metric }) => metric.metricKey === key).map(({ value, observedAt }) => ({ day: observedAt.toISOString().slice(0, 10), value }));
+    : measurements.filter(({ metric }) => metric.metricKey === key).map(({ value, observedAt }) => ({ day: localDay(observedAt), value }));
 
   return {
     window, aar,

@@ -47,7 +47,7 @@ export function SprintSetup({ startDay, editing, saved = {} }: { startDay: strin
     <label className="block max-w-56 text-sm font-semibold text-slate-200">First day
       <input type="date" required value={start} onChange={(event) => setStart(event.target.value)} className={field} />
     </label>
-    {isDay(start) && <p className="text-sm text-slate-400">Runs 13 weeks, through {shortDate.format(new Date(`${shiftDay(start, SPRINT_DAYS - 1)}T00:00:00Z`))}.</p>}
+    {isDay(start) && <p className="text-sm text-slate-400">Runs 13 weeks, through {shortDate.format(new Date(`${shiftDay(start, SPRINT_DAYS - 1)}T00:00:00Z`))}. Leave a target blank to leave that area out.</p>}
     {areas.map(({ domainKey, label, purpose }) => {
       const measures = SPRINT_MEASURES.filter((measure) => measure.domainKey === domainKey);
       const draft = drafts[domainKey];

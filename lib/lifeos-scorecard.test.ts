@@ -5,9 +5,9 @@ import {
   SPRINT_MEASURES, dayStart, formatAmount, isDay, parseTopThree, parseWeeklyNumbers, sprintMeasureFor, sprintWindow, targetProgress,
 } from "./lifeos-scorecard";
 
-const sum = { kind: "SUM", direction: "HIGHER" } as const;
-const higher = { kind: "LATEST", direction: "HIGHER" } as const;
-const lower = { kind: "LATEST", direction: "LOWER" } as const;
+const sum = { kind: "SUM", direction: "HIGHER", reported: "DAILY" } as const;
+const higher = { kind: "LATEST", direction: "HIGHER", reported: "WEEKLY" } as const;
+const lower = { kind: "LATEST", direction: "LOWER", reported: "WEEKLY" } as const;
 
 describe("13-week sprint window", () => {
   it("covers exactly 13 weeks and counts the first and last day", () => {
@@ -47,6 +47,19 @@ describe("target progress", () => {
     expect(targetProgress(lower, 3000, [{ day: "2030-01-04", value: 5000 }, { day: "2030-02-15", value: 6000 }], window, today).share).toBe(0);
   });
 
+  it("calls it behind when a number starts past the target and slips back", () => {
+    const slide = (from: number, to: number) => [{ day: "2030-01-04", value: from }, { day: "2030-02-15", value: to }];
+    expect(targetProgress(higher, 10, slide(12, 8), window, today)).toMatchObject({ share: 0, status: "BEHIND" });
+    expect(targetProgress(lower, 5000, slide(4000, 6000), window, today)).toMatchObject({ share: 0, status: "BEHIND" });
+  });
+
+  it("judges weekly numbers as of the last one", () => {
+    const weekly = { ...sum, reported: "WEEKLY" } as const;
+    expect(targetProgress(weekly, 13, [], window, today).status).toBe("NO_DATA");
+    expect(targetProgress(sum, 13, [], window, today).status).toBe("BEHIND");
+    expect(targetProgress(weekly, 13, [{ day: "2030-01-09", value: 1 }], window, today).status).toBe("ON_PACE");
+  });
+
   it("does not call one reading behind", () => {
     expect(targetProgress(higher, 10, [], window, today).status).toBe("NO_DATA");
     expect(targetProgress(higher, 10, [{ day: "2030-02-15", value: 0 }], window, today).status).toBe("BASELINE");
@@ -71,6 +84,7 @@ describe("check-in input", () => {
   it("only accepts real calendar days", () => {
     expect(isDay("2030-02-28")).toBe(true);
     expect(isDay("2030-02-30")).toBe(false);
+    expect(isDay("0202-01-06")).toBe(false);
     expect(isDay(20300228)).toBe(false);
   });
 

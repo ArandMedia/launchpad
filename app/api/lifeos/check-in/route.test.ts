@@ -6,7 +6,7 @@ const state = vi.hoisted(() => ({
   ownerId: null as string | null,
   actions: [] as Action[],
   review: null as null | Record<string, unknown>,
-  health: [] as Array<{ metricId: string }>,
+  health: [] as Array<{ metricId: string; ciphertext?: string; iv?: string; authTag?: string }>,
   workouts: [] as Array<{ occurredAt: Date; ciphertext: string; iv: string; authTag: string }>,
 }));
 
@@ -17,8 +17,9 @@ vi.mock("@/lib/db", () => {
     $transaction: vi.fn(async (work: Promise<unknown>[]) => Promise.all(work)),
     lifeOSActivity: { create: vi.fn(async () => ({})) },
     lifeOSAction: {
-      count: vi.fn(async ({ where }) => state.actions.filter((item) => item.ownerId === where.ownerId && where.id.in.includes(item.id)).length),
-      findMany: vi.fn(async ({ where }) => state.actions.filter((item) => item.ownerId === where.ownerId && where.status.in.includes(item.status) && inRange(item.dueAt, where.dueAt))),
+      findFirst: vi.fn(async ({ where }) => state.actions.find((item) => item.ownerId === where.ownerId && item.id === where.id) ?? null),
+      findMany: vi.fn(async ({ where }) => state.actions.filter((item) => item.ownerId === where.ownerId && (where.id ? where.id.in.includes(item.id)
+        : where.OR.some((part: { status: string; dueAt: { gte?: Date; lt: Date } }) => item.status === part.status && inRange(item.dueAt, part.dueAt))))),
       create: vi.fn(async ({ data }) => { state.actions.push({ id: `new-${state.actions.length}`, status: "OPEN", ...data }); }),
       updateMany: vi.fn(async ({ where, data }) => {
         const matches = state.actions.filter((item) => item.ownerId === where.ownerId && (typeof where.id === "string" ? item.id === where.id
@@ -33,6 +34,7 @@ vi.mock("@/lib/db", () => {
     },
     lifeOSMetricDefinition: { upsert: vi.fn(async ({ create }) => ({ id: create.metricKey })) },
     lifeOSHealthMeasurement: {
+      findFirst: vi.fn(async ({ where }) => state.health.find((item) => item.metricId === where.metricId) ?? null),
       deleteMany: vi.fn(async ({ where }) => { state.health = state.health.filter((item) => item.metricId !== where.metricId); }),
       create: vi.fn(async ({ data }) => { state.health.push(data); }),
     },
@@ -45,7 +47,7 @@ vi.mock("@/lib/db", () => {
   return { db };
 });
 
-import { decryptWorkoutPayload } from "@/lib/lifeos-core";
+import { decryptHealthPayload, decryptWorkoutPayload, encryptHealthPayload } from "@/lib/lifeos-core";
 import { POST } from "@/app/api/lifeos/check-in/route";
 
 const post = (body: unknown) => POST(new NextRequest("http://launchpad.test/api/lifeos/check-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
@@ -84,10 +86,36 @@ describe("check-in route", () => {
 
   it("sets today without touching tomorrow and frees what was left out", async () => {
     state.actions = [action("old", noon("2030-01-05")), action("keep", noon(today)), action("next", noon("2030-01-10"))];
-    expect((await post({ kind: "top-three", day: today, items: [slot("Keep it", "keep"), slot("Fresh")] })).status).toBe(200);
+    expect((await post({ kind: "top-three", day: today, items: [slot("keep", "keep"), slot("Fresh")] })).status).toBe(200);
     expect(state.actions.map(({ title, dueAt }) => [title, dueAt?.toISOString().slice(0, 10) ?? null])).toEqual([
-      ["old", null], ["Keep it", today], ["next", "2030-01-10"], ["Fresh", today],
+      ["old", null], ["keep", today], ["next", "2030-01-10"], ["Fresh", today],
     ]);
+  });
+
+  it("treats a typed-over slot as a new item and never reopens or moves a finished one", async () => {
+    state.actions = [action("invoice", noon(today)), action("done", noon(today), { status: "DONE" })];
+    await post({ kind: "evening", day: today, actual: "", next: "", tomorrow: [slot("plumber", "invoice"), slot("done", "done")] });
+    expect(state.actions.map(({ title, status, dueAt }) => [title, status, dueAt?.toISOString().slice(0, 10) ?? null])).toEqual([
+      ["invoice", "OPEN", null], ["done", "DONE", today], ["plumber", "OPEN", "2030-01-10"],
+    ]);
+  });
+
+  it("counts a late item for the day it gets done and keeps it in the record", async () => {
+    state.actions = [action("late", noon("2030-01-08")), action("later", noon("2030-01-08")), action("theirs", noon(today), { ownerId: "owner-2" })];
+    expect((await post({ kind: "tick", day: today, id: "late", done: true })).status).toBe(200);
+    expect((await post({ kind: "tick", day: today, id: "theirs", done: true })).status).toBe(404);
+    expect(state.actions[0]).toMatchObject({ status: "DONE", dueAt: noon(today) });
+    await post({ kind: "evening", day: today, actual: "x", next: "" });
+    expect(state.review).toMatchObject({ intended: "Done: late\nNot done: later" });
+  });
+
+  it("keeps the Health Log note on a reading it updates and leaves an unchanged one alone", async () => {
+    const sleep = { metricId: "sleep_duration_hours", ...encryptHealthPayload({ value: 7, note: "late meal" }) };
+    const energy = { metricId: "subjective_energy", ...encryptHealthPayload({ value: 3, note: "late meal" }) };
+    state.health = [sleep, energy];
+    await post({ kind: "evening", day: today, sleep: "8", energy: 3, actual: "", next: "" });
+    expect(state.health[0]).toBe(energy);
+    expect(decryptHealthPayload(state.health[1] as typeof sleep)).toEqual({ value: 8, note: "late meal" });
   });
 
   it("closes the day: review, readings, workout and tomorrow in one save", async () => {

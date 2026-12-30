@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
 
     const { endDay } = sprintWindow(body.startDay, today);
     const existing = await db.lifeOSGoal.findMany({
-      where: { ownerId, horizon: "SPRINT", startAt: dayStart(body.editing ?? body.startDay), targetValue: { not: null }, domainKey: { in: targets.map(({ measure }) => measure.domainKey) }, targetUnit: { in: SPRINT_MEASURES.map(({ name }) => name) } },
+      where: { ownerId, horizon: "SPRINT", startAt: dayStart(body.editing ?? body.startDay), targetValue: { not: null }, targetUnit: { in: SPRINT_MEASURES.map(({ name }) => name) } },
       select: { id: true, domainKey: true },
     });
     const schedule = { startAt: dayStart(body.startDay), endAt: dayStart(shiftDay(endDay, 1)), targetDate: new Date(`${endDay}T12:00:00.000Z`) };
@@ -71,6 +71,8 @@ export async function POST(req: NextRequest) {
           ? db.lifeOSGoal.updateMany({ where: { id: saved.id, ownerId }, data })
           : db.lifeOSGoal.create({ data: { ownerId, horizon: "SPRINT", domainKey: measure.domainKey, ...data } });
       }),
+      // The form is the whole sprint: an area left blank is dropped from it.
+      db.lifeOSGoal.deleteMany({ where: { ownerId, horizon: "SPRINT", id: { in: existing.filter(({ domainKey }) => !targets.some(({ measure }) => measure.domainKey === domainKey)).map(({ id }) => id) } } }),
       db.lifeOSActivity.create({ data: { ownerId, domainKey: targets[0].measure.domainKey, entityType: "SPRINT", entityId: body.startDay, action: "UPDATED", summary: `13-week sprint set from ${body.startDay}` } }),
     ]);
     return NextResponse.json({ ok: true });

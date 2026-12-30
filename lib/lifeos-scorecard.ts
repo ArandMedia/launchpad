@@ -20,13 +20,13 @@ export type WeeklyNumberKey = (typeof WEEKLY_NUMBERS)[number]["key"];
 export type SprintDomain = Extract<LifeOSDomainKey, "HEALTH" | "WEALTH" | "ARANDMEDIA">;
 type MeasureKind = "LATEST" | "SUM";
 type Direction = "HIGHER" | "LOWER";
-export type SprintMeasure = { key: string; domainKey: SprintDomain; name: string; unit: string; kind: MeasureKind; direction: Direction };
+export type SprintMeasure = { key: string; domainKey: SprintDomain; name: string; unit: string; kind: MeasureKind; direction: Direction; reported: "DAILY" | "WEEKLY" };
 
 export const TRAINING_DAYS = "training_days";
 export const SPRINT_DOMAINS: SprintDomain[] = ["HEALTH", "WEALTH", "ARANDMEDIA"];
 export const SPRINT_MEASURES: SprintMeasure[] = [
-  { key: TRAINING_DAYS, domainKey: "HEALTH", name: "Training days", unit: "days", kind: "SUM", direction: "HIGHER" },
-  ...WEEKLY_NUMBERS.map(({ key, domainKey, name, unit, kind, direction }) => ({ key, domainKey, name, unit, kind, direction })),
+  { key: TRAINING_DAYS, domainKey: "HEALTH", name: "Training days", unit: "days", kind: "SUM", direction: "HIGHER", reported: "DAILY" },
+  ...WEEKLY_NUMBERS.map(({ key, domainKey, name, unit, kind, direction }) => ({ key, domainKey, name, unit, kind, direction, reported: "WEEKLY" as const })),
 ];
 
 // A sprint outcome names its measure in targetUnit, so it reads sensibly on
@@ -40,8 +40,9 @@ export function formatAmount(value: number, unit: string) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value);
 }
 
+// Date fields pass through years like 0202 while someone is typing.
 export function isDay(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "2000") return false;
   const date = new Date(`${value}T12:00:00.000Z`);
   return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }
@@ -107,10 +108,12 @@ const PACE_SLACK = 0.05;
 
 // Readings are oldest first. SUM adds every reading inside the sprint. LATEST
 // compares the newest reading with the first one, taking the last reading before
-// the sprint as the starting line when there is one.
-export function targetProgress(measure: Pick<SprintMeasure, "kind" | "direction">, target: number, readings: Reading[], window: SprintWindow, today: string): TargetProgress {
+// the sprint as the starting line when there is one. Numbers that come in once a
+// week are judged as of the last one, so a target isn't late between reviews.
+export function targetProgress(measure: Pick<SprintMeasure, "kind" | "direction" | "reported">, target: number, readings: Reading[], window: SprintWindow, today: string): TargetProgress {
   const inside = readings.filter(({ day }) => day >= window.startDay && day <= window.endDay && day <= today);
-  const judge = (share: number, reached: boolean): TargetStatus => reached ? "REACHED" : share + PACE_SLACK >= window.share ? "ON_PACE" : "BEHIND";
+  const timeUsed = measure.reported === "WEEKLY" && inside.length ? sprintWindow(window.startDay, inside.at(-1)!.day).share : window.share;
+  const judge = (share: number, reached: boolean): TargetStatus => reached ? "REACHED" : share + PACE_SLACK >= timeUsed ? "ON_PACE" : "BEHIND";
 
   if (measure.kind === "SUM") {
     const total = (from: string, to: string) => inside.filter(({ day }) => day > from && day <= to).reduce((sum, { value }) => sum + value, 0);
@@ -120,7 +123,7 @@ export function targetProgress(measure: Pick<SprintMeasure, "kind" | "direction"
     return {
       current, share,
       recent: total(weekAgo, today), previous: total(shiftDay(today, -14), weekAgo),
-      status: window.state === "UPCOMING" ? "NO_DATA" : judge(share, current >= target),
+      status: window.state === "UPCOMING" || (measure.reported === "WEEKLY" && !inside.length) ? "NO_DATA" : judge(share, current >= target),
     };
   }
 
@@ -129,11 +132,13 @@ export function targetProgress(measure: Pick<SprintMeasure, "kind" | "direction"
   if (!trail.length) return { status: "NO_DATA", current: null, share: 0, recent: null, previous: null };
   const current = trail.at(-1)!.value;
   const previous = trail.length > 1 ? trail.at(-2)!.value : null;
-  const reached = measure.direction === "LOWER" ? current <= target : current >= target;
+  const meets = (value: number) => measure.direction === "LOWER" ? value <= target : value >= target;
+  const reached = meets(current);
   const distance = target - trail[0].value;
-  const share = reached ? 1 : distance === 0 ? 0 : Math.min(Math.max((current - trail[0].value) / distance, 0), 1);
+  // Starting past the target and slipping back is lost ground, not progress.
+  const share = reached ? 1 : meets(trail[0].value) ? 0 : Math.min(Math.max((current - trail[0].value) / distance, 0), 1);
   if (trail.length === 1 && !reached) return { status: "BASELINE", current, share: 0, recent: current, previous };
-  return { status: judge(share, reached), current, share, recent: current, previous };
+  return { status: !reached && meets(trail[0].value) ? "BEHIND" : judge(share, reached), current, share, recent: current, previous };
 }
 
 export type TopThreeInput = { id: string | null; title: string; domainKey: LifeOSDomainKey };

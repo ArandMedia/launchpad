@@ -25,7 +25,7 @@ export async function loadLifeOSProgress(ownerId: string, days: ProgressRange) {
     routines, commitments, principles, weeklyReview, reminders, feeds,
   ] = await Promise.all([
     db.lifeOSDomainState.findMany({ where: { ownerId, domainKey: { in: domains } }, select: { domainKey: true, desiredState: true } }),
-    db.lifeOSGoal.findMany({ where: { ownerId, domainKey: { in: domains }, done: false }, orderBy: [{ targetDate: "asc" }, { updatedAt: "desc" }], select: { domainKey: true, title: true, targetDate: true } }),
+    db.lifeOSGoal.findMany({ where: { ownerId, domainKey: { in: domains }, done: false, NOT: { horizon: "SPRINT", targetDate: { lt: new Date(`${window.todayDate}T00:00:00Z`) } } }, orderBy: [{ targetDate: "asc" }, { updatedAt: "desc" }], select: { domainKey: true, title: true, targetDate: true } }),
     db.lifeOSAction.findFirst({ where: { ownerId, status: "OPEN", domainKey: { in: domains }, dueAt: { lt: nextWeek } }, orderBy: { dueAt: "asc" }, select: { title: true, dueAt: true, domainKey: true } }),
     db.lifeOSWorkout.findMany({ where: { ownerId, occurredAt: elapsed }, select: { occurredAt: true } }),
     db.lifeOSWorkoutPlan.findMany({ where: { ownerId, scheduledFor: { gte: startDate, lt: endDate } }, select: { workout: { select: { occurredAt: true } } } }),

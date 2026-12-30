@@ -14,15 +14,17 @@ const primary = "min-h-11 rounded-lg bg-violet-200 px-5 text-sm font-semibold te
 // One slot each for health, wealth and business to start with. Any slot can change.
 const slotAreas: LifeOSDomainKey[] = ["HEALTH", "WEALTH", "ARANDMEDIA"];
 
-function slotsFrom(items: TopThreeItem[]): Slot[] {
-  const used = items.slice(0, 3).map(({ id, title, domainKey }) => ({ id, title, domainKey }));
+// Finished items are done, so only open ones can be edited or carried over.
+function slotsFrom(items: TopThreeItem[], size = 3): Slot[] {
+  const used = items.filter((item) => !item.done).slice(0, size).map(({ id, title, domainKey }) => ({ id, title, domainKey }));
   const open = slotAreas.filter((area) => !used.some(({ domainKey }) => domainKey === area));
-  return [...used, ...Array.from({ length: 3 - used.length }, (_, index) => ({ id: null, title: "", domainKey: open[index] ?? "SELF" as const }))];
+  return [...used, ...Array.from({ length: Math.max(size - used.length, 0) }, (_, index) => ({ id: null, title: "", domainKey: open[index] ?? "SELF" as const }))];
 }
 
-async function post(url: string, method: "POST" | "PATCH", body: object) {
-  const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function post(body: object) {
+  const response = await fetch("/api/lifeos/check-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Unable to save. Your answers are still here. Try again.");
+  return response.json();
 }
 
 function TopThreeFields({ label, slots, onChange }: { label: string; slots: Slot[]; onChange: (slots: Slot[]) => void }) {
@@ -51,36 +53,39 @@ export default function CheckInForm({ data }: { data: Data }) {
   const [actual, setActual] = useState(data.review.actual);
   const [next, setNext] = useState(data.review.next);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ where: "today" | "evening"; text: string } | null>(null);
   const [saved, setSaved] = useState(false);
 
   const done = items.filter((item) => item.done).length;
   const tomorrow = tomorrowSlots ?? slotsFrom(items.filter((item) => !item.done));
 
-  async function run(work: () => Promise<void>) {
+  const editToday = () => { setTodaySlots(slotsFrom(items, 3 - done)); setEditing(true); };
+
+  async function run(where: "today" | "evening", work: () => Promise<void>) {
     if (busy) return;
-    setBusy(true); setError("");
-    try { await work(); } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to save. Try again."); }
+    setBusy(true); setError(null);
+    try { await work(); } catch (caught) { setError({ where, text: caught instanceof Error ? caught.message : "Unable to save. Try again." }); }
     finally { setBusy(false); }
   }
 
-  const toggle = (item: TopThreeItem) => run(async () => {
-    await post("/api/lifeos/core", "PATCH", { kind: "action-status", id: item.id, domainKey: item.domainKey, status: item.done ? "OPEN" : "DONE" });
+  const toggle = (item: TopThreeItem) => run("today", async () => {
+    await post({ kind: "tick", day: data.today, id: item.id, done: !item.done });
     setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, done: !entry.done } : entry));
   });
 
   const saveToday = (event: FormEvent) => {
     event.preventDefault();
-    void run(async () => {
-      await post("/api/lifeos/check-in", "POST", { kind: "top-three", day: data.today, items: todaySlots });
-      window.location.reload();
+    void run("today", async () => {
+      const result = await post({ kind: "top-three", day: data.today, items: todaySlots });
+      setItems(result.items);
+      setEditing(false);
     });
   };
 
   const saveEvening = (event: FormEvent) => {
     event.preventDefault();
-    void run(async () => {
-      await post("/api/lifeos/check-in", "POST", { kind: "evening", day: data.today, sleep, energy, trained: trained && !data.trained, weight, actual, next, tomorrow });
+    void run("evening", async () => {
+      await post({ kind: "evening", day: data.today, sleep, energy, trained: trained && !data.trained, weight, actual, next, tomorrow });
       setSaved(true);
       window.scrollTo({ top: 0 });
     });
@@ -102,9 +107,9 @@ export default function CheckInForm({ data }: { data: Data }) {
     </section>;
   }
 
-  return <>
-    {error && <p role="alert" className="rounded-lg border border-rose-700 bg-rose-950/30 p-3 text-sm text-rose-200">{error}</p>}
+  const alert = (where: "today" | "evening") => error?.where === where && <p role="alert" className="mt-3 rounded-lg border border-rose-700 bg-rose-950/30 p-3 text-sm text-rose-200">{error.text}</p>;
 
+  return <>
     <section className={panel} aria-labelledby="check-in-today">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="check-in-today" className="text-lg font-semibold">What has to happen today</h3>
@@ -114,7 +119,7 @@ export default function CheckInForm({ data }: { data: Data }) {
         <TopThreeFields label="Today’s top three" slots={todaySlots} onChange={setTodaySlots} />
         <div className="flex flex-wrap gap-2">
           <button disabled={busy || !todaySlots.some(({ title }) => title.trim())} className={primary}>{busy ? "Saving…" : "Set today’s three"}</button>
-          {items.length > 0 && <button type="button" onClick={() => { setTodaySlots(slotsFrom(items)); setEditing(false); }} className="min-h-11 px-3 text-sm font-semibold text-slate-300">Cancel</button>}
+          {items.length > 0 && <button type="button" onClick={() => setEditing(false)} className="min-h-11 px-3 text-sm font-semibold text-slate-300">Cancel</button>}
         </div>
       </form> : <>
         <ul className="mt-3 space-y-2">
@@ -128,8 +133,9 @@ export default function CheckInForm({ data }: { data: Data }) {
             </button>
           </li>)}
         </ul>
-        <button type="button" onClick={() => { setTodaySlots(slotsFrom(items)); setEditing(true); }} className="mt-1 min-h-11 text-sm font-semibold text-violet-200">Change today’s three</button>
+        {done < 3 && <button type="button" onClick={editToday} className="mt-1 min-h-11 text-sm font-semibold text-violet-200">Change today’s three</button>}
       </>}
+      {alert("today")}
     </section>
 
     <form onSubmit={saveEvening} className={`${panel} space-y-5`} aria-labelledby="check-in-evening">
@@ -169,6 +175,7 @@ export default function CheckInForm({ data }: { data: Data }) {
       <TopThreeFields label="Tomorrow’s top three" slots={tomorrow} onChange={setTomorrowSlots} />
 
       <button disabled={busy} className={`${primary} w-full sm:w-auto`}>{busy ? "Saving…" : "Save check-in"}</button>
+      {alert("evening")}
     </form>
 
     <p className="text-sm text-slate-400">Want the full version? Open the <Link href="/lifeos/reviews" className="font-semibold text-violet-200">Daily Review</Link>, <Link href="/lifeos/health-log" className="font-semibold text-violet-200">Health Log</Link> or <Link href="/lifeos/workouts" className="font-semibold text-violet-200">Workouts</Link>.</p>

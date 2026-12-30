@@ -22,9 +22,10 @@ vi.mock("@/lib/db", () => ({
       create: vi.fn(async ({ data }) => { state.measurements.push(data); }),
     },
     lifeOSGoal: {
-      findMany: vi.fn(async ({ where }) => state.goals.filter((goal) => goal.ownerId === where.ownerId && goal.startAt.valueOf() === where.startAt.valueOf() && where.domainKey.in.includes(goal.domainKey))),
+      findMany: vi.fn(async ({ where }) => state.goals.filter((goal) => goal.ownerId === where.ownerId && goal.startAt.valueOf() === where.startAt.valueOf())),
       findFirst: vi.fn(async ({ where }) => state.goals.find((goal) => goal.ownerId === where.ownerId && goal.startAt.valueOf() === where.startAt.valueOf()) ?? null),
       create: vi.fn(async ({ data }) => { state.goals.push({ id: `goal-${state.goals.length}`, ...data }); }),
+      deleteMany: vi.fn(async ({ where }) => { state.goals = state.goals.filter(({ id }) => !where.id.in.includes(id)); }),
       updateMany: vi.fn(async ({ where, data }) => { const goal = state.goals.find((item) => item.id === where.id && item.ownerId === where.ownerId); if (goal) Object.assign(goal, data); }),
     },
     lifeOSReviewCycle: {
@@ -74,6 +75,12 @@ describe("sprint route", () => {
     expect((await post({ kind: "sprint", startDay: "2030-01-14", editing: "2030-01-09", targets: [training, { ...customers, measureKey: "sales_conversations", target: 40 }] })).status).toBe(200);
     expect(state.goals).toHaveLength(2);
     expect(state.goals[1]).toMatchObject({ title: "Sales conversations: 40 by Apr 14", targetUnit: "Sales conversations", startAt: new Date("2030-01-14T06:00:00Z") });
+  });
+
+  it("drops an area that is cleared, even when the start moves too", async () => {
+    await post({ kind: "sprint", startDay: "2030-01-09", targets: [training, customers] });
+    await post({ kind: "sprint", startDay: "2030-01-07", editing: "2030-01-09", targets: [customers] });
+    expect(state.goals.map(({ domainKey }) => domainKey)).toEqual(["ARANDMEDIA"]);
   });
 
   it("rejects targets that can't be tracked", async () => {
