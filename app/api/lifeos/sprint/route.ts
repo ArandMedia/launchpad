@@ -60,7 +60,13 @@ export async function POST(req: NextRequest) {
       select: { id: true, domainKey: true },
     });
     const schedule = { startAt: dayStart(body.startDay), endAt: dayStart(shiftDay(endDay, 1)), targetDate: new Date(`${endDay}T12:00:00.000Z`) };
+    // The sprint review is stored under the sprint's first day, so it moves along
+    // with it, unless the new first day already has a review of its own.
+    const reviewAt = (day: string) => ({ ownerId, domainKey: null, period: "QUARTERLY", periodStart: new Date(`${day}T12:00:00.000Z`) });
+    const moved = existing.length > 0 && body.editing && body.editing !== body.startDay
+      && !await db.lifeOSReviewCycle.findFirst({ where: reviewAt(body.startDay), select: { id: true } });
     await db.$transaction([
+      ...(moved ? [db.lifeOSReviewCycle.updateMany({ where: reviewAt(body.editing), data: { periodStart: reviewAt(body.startDay).periodStart } })] : []),
       ...targets.map(({ measure, target, purpose }) => {
         const data = {
           title: `${measure.name}: ${formatAmount(target, measure.unit)} by ${shortDate.format(schedule.targetDate)}`,
