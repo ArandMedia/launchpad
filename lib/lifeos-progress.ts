@@ -46,7 +46,7 @@ export function workoutBuckets(dates: Date[], window: ReturnType<typeof progress
 export function findWealthEvidence<T extends { metric: { name: string; metricKey: string | null }; observedAt: Date }>(measurements: T[]) {
   const isAssets = (item: T) => /\b(asset|assets|net worth|portfolio|equity|property value|valuation|investments?)\b/i.test(`${item.metric.name} ${item.metric.metricKey ?? ""}`.replaceAll("_", " "));
   return {
-    money: measurements.find((item) => !isAssets(item) && /\b(savings|cash|bank|balance|debt|income|expenses?|budget|receivables|revenue|profit)\b/i.test(`${item.metric.name} ${item.metric.metricKey ?? ""}`.replaceAll("_", " "))),
+    money: measurements.find((item) => item.metric.metricKey === "cash_on_hand") ?? measurements.find((item) => !isAssets(item) && /\b(savings|cash|bank|balance|debt|income|expenses?|budget|receivables|revenue|profit)\b/i.test(`${item.metric.name} ${item.metric.metricKey ?? ""}`.replaceAll("_", " "))),
     assets: measurements.find(isAssets),
   };
 }

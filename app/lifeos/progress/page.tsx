@@ -4,6 +4,7 @@ import Link from "@/app/components/StableLink";
 import { lifeOSOwner } from "@/lib/lifeos-auth";
 import { loadLifeOSProgress } from "@/lib/lifeos-progress-data";
 import { activityDateLabel, progressRange, progressRanges } from "@/lib/lifeos-progress";
+import { loadSprint, loadTopThree } from "@/lib/lifeos-scorecard-data";
 
 const panel = "min-w-0 rounded-2xl border border-slate-700/80 bg-slate-900/65";
 const action = "inline-flex min-h-11 items-center rounded-lg text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300";
@@ -39,11 +40,20 @@ function WealthReading({ label, entry }: { label: string; entry: Awaited<ReturnT
   return <Signal label={label} value={amount || "No reading recorded"} detail={entry ? `${entry.metric.name} · ${activityDateLabel.format(entry.observedAt)}` : "Add a measure in Wealth."} />;
 }
 
+function sprintLine(sprint: Awaited<ReturnType<typeof loadSprint>>) {
+  if (!sprint) return "Set three targets for 13 weeks";
+  if (sprint.window.state === "ENDED") return "Finished. Time for the review";
+  if (sprint.window.state === "UPCOMING") return `Starts ${activityDateLabel.format(new Date(`${sprint.window.startDay}T18:00:00Z`))}`;
+  const good = sprint.targets.filter(({ progress }) => progress.status === "ON_PACE" || progress.status === "REACHED").length;
+  return `Week ${sprint.window.week} of 13 · ${good} of ${sprint.targets.length} on pace`;
+}
+
 export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const ownerId = await lifeOSOwner();
   if (!ownerId) notFound();
   const days = progressRange((await searchParams).days);
   const data = await loadLifeOSProgress(ownerId, days);
+  const [topThree, sprint] = await Promise.all([loadTopThree(ownerId, data.window.todayDate), loadSprint(ownerId, data.window.todayDate)]);
   const { health, wealth, relationships, strength, growth, focus, window, reminders, feeds } = data;
   const tallestBar = Math.max(1, ...health.workoutBuckets);
   const attention = feeds.filter((feed) => Boolean(feed.lastError)).length;
@@ -68,6 +78,17 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
         <Link href={focus.href} className={`${action} bg-violet-200 px-4 text-violet-950 hover:bg-violet-100`}>{focus.label}</Link>
       </div>
     </section>
+
+    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+      <Link href="/lifeos/check-in" className={`${panel} flex min-h-16 items-center justify-between gap-3 px-4 py-3 hover:border-violet-400`}>
+        <span className="min-w-0"><span className="block font-semibold">Check-in</span><span className="block text-sm text-slate-400">{topThree.today.length ? `${topThree.today.filter(({ done }) => done).length} of today’s ${topThree.today.length} done` : "Pick today’s top three"}</span></span>
+        <span aria-hidden="true" className="text-violet-200">→</span>
+      </Link>
+      <Link href="/lifeos/sprint" className={`${panel} flex min-h-16 items-center justify-between gap-3 px-4 py-3 hover:border-violet-400`}>
+        <span className="min-w-0"><span className="block font-semibold">Sprint</span><span className="block text-sm text-slate-400">{sprintLine(sprint)}</span></span>
+        <span aria-hidden="true" className="text-violet-200">→</span>
+      </Link>
+    </div>
 
     <div className="grid min-w-0 gap-3 md:grid-cols-3 sm:gap-4">
       <Pillar name="Health" id="health" direction={health.direction} href="/lifeos/pillars/health">

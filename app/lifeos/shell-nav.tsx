@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 const groups = [
   { label: "Progress", links: [
     ["Progress", "/lifeos/progress"],
+    ["Check-in", "/lifeos/check-in"],
+    ["Sprint", "/lifeos/sprint"],
   ] },
   { label: "Activity", links: [
     ["Overview", "/lifeos/activity"],
