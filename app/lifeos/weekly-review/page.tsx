@@ -2,12 +2,15 @@ import { notFound } from "next/navigation";
 import Link from "@/app/components/StableLink";
 import { lifeOSOwner } from "@/lib/lifeos-auth";
 import { loadLifeOSProgress } from "@/lib/lifeos-progress-data";
+import { loadWeeklyNumbers } from "@/lib/lifeos-scorecard-data";
 import WeeklyReviewForm from "./weekly-review-form";
 
 export default async function WeeklyReviewPage() {
   const ownerId = await lifeOSOwner();
   if (!ownerId) notFound();
-  const { window, health, wealth, relationships, strength, growth, weeklyDecision } = await loadLifeOSProgress(ownerId, 7);
+  const [{ window, health, wealth, relationships, strength, growth, weeklyDecision }, lastNumbers] = await Promise.all([
+    loadLifeOSProgress(ownerId, 7), loadWeeklyNumbers(ownerId),
+  ]);
   const evidence = [
     { label: "Health", detail: health.workouts.current ? `${health.workouts.current} workout${health.workouts.current === 1 ? "" : "s"} logged` : "No workouts logged" },
     { label: "Wealth", detail: wealth.milestones.current ? `${wealth.milestones.current} business milestone${wealth.milestones.current === 1 ? "" : "s"} completed` : "No business milestones marked complete" },
@@ -34,7 +37,7 @@ export default async function WeeklyReviewPage() {
         {growth && <span className="block">Growth area: {growth.title}</span>}
       </p>}
     </section>
-    <WeeklyReviewForm periodStart={window.startDay.slice(0, 10)} />
+    <WeeklyReviewForm periodStart={window.startDay.slice(0, 10)} lastNumbers={lastNumbers} />
     <Link href="/lifeos/progress" className="inline-flex min-h-11 items-center text-sm font-semibold text-violet-200 hover:text-white">Back to Progress</Link>
   </div>;
 }

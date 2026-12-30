@@ -15,6 +15,16 @@ Every domain uses the same closed loop:
 
 The six domain boundaries are Health, Wealth, Relationships, Self & Purpose, ArandMedia, and Operation OMNIS. Today is the execution surface, Timeline is the Life-to-Hour planning surface, and Insights is the review/adaptation surface.
 
+## Check-in and Sprint
+
+Three short loops feed the domain pages, so the owner fills in one screen instead of several:
+
+- **Daily, `/lifeos/check-in`:** today's top three, then one form that saves the after action review, sleep, energy, the day's workout and tomorrow's top three.
+- **Weekly, `/lifeos/weekly-review`:** the existing review plus five numbers for wealth and business.
+- **Every 13 weeks, `/lifeos/sprint`:** one target each for health, wealth and ArandMedia, shown against the time used, and the sprint after action review with the daily lessons beside it.
+
+They add no tables. Top-three items are `LifeOSAction` rows with `dueAt` on the day. Sprint targets are `LifeOSGoal` rows with horizon `SPRINT`, whose `targetUnit` names the measure. Weekly numbers are `LifeOSMeasurement` rows with source `WEEKLY_REVIEW`. The sprint review is a `QUARTERLY` `LifeOSReviewCycle` that starts on the sprint's first day. Sleep, energy and workouts keep their field encryption; weekly money numbers are stored like every other wealth measurement. The rules are in `lib/lifeos-scorecard.ts`.
+
 ## Compatibility and source of truth
 
 - `LifeOSGoal` remains the outcome model. Existing records are classified as `OMNIS` by the additive migration; no record is rewritten or deleted.
