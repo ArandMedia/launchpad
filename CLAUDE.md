@@ -34,6 +34,14 @@ Business team (after a product ships) and the auditor:
 
 Subagents can't start other subagents, so all hand-offs go through you.
 
+## ArandMedia departments and the content machine
+
+The company runs as departments under one orchestrator (you). The content
+machine's 19 agents and `analytics-loop` are in `.claude/agents/`; run a
+brand's week with `/week <brand> <ISO week>`. Every hand-off is a work order
+in the shared ops database, and nothing is posted, sent or paid: content stops
+at "approved" on the Departments tab. Details: `docs/departments.md`.
+
 ## The whole pipeline
 
 ```
