@@ -8,6 +8,7 @@ const groups = [
     ["Progress", "/lifeos/progress"],
     ["Check-in", "/lifeos/check-in"],
     ["Sprint", "/lifeos/sprint"],
+    ["Capacity", "/lifeos/capacity"],
   ] },
   { label: "Activity", links: [
     ["Overview", "/lifeos/activity"],

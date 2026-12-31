@@ -22,6 +22,7 @@ Three short loops feed the domain pages, so the owner fills in one screen instea
 - **Daily, `/lifeos/check-in`:** today's top three, then one form that saves the after action review, sleep, energy, the day's workout and tomorrow's top three.
 - **Weekly, `/lifeos/weekly-review`:** the existing review plus five numbers for wealth and business.
 - **Every 13 weeks, `/lifeos/sprint`:** one target each for health, wealth and ArandMedia, shown against the time used, and the sprint after action review with the daily lessons beside it.
+- **When the plate feels full, `/lifeos/capacity`:** the hours of the owner's own steps that are waiting, against the hours protected each week. Readings are loaded by the owner as a JSON file and kept in the private Blob store under `capacity/`, never in this repository, because it names projects and tasks.
 
 They add no tables. Top-three items are `LifeOSAction` rows with `dueAt` on the day. Sprint targets are `LifeOSGoal` rows with horizon `SPRINT`, whose `targetUnit` names the measure. Weekly numbers are `LifeOSMeasurement` rows with source `WEEKLY_REVIEW`. The sprint review is a `QUARTERLY` `LifeOSReviewCycle` that starts on the sprint's first day. Sleep, energy and workouts keep their field encryption; weekly money numbers are stored like every other wealth measurement. The rules are in `lib/lifeos-scorecard.ts`.
 
